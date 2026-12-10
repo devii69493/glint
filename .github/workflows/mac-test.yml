@@ -69,6 +69,10 @@ jobs:
         run: |
           mkdir -p shots
           sw_vers > shots/macos.txt; uname -m >> shots/macos.txt
+          ls "/System/Library/Desktop Pictures/Solid Colors" > shots/wallpapers.txt 2>&1 || true
+          WP=$(ls "/System/Library/Desktop Pictures/Solid Colors/"*.png 2>/dev/null | grep -i -E "teal|blue|red" | head -1)
+          if [ -n "$WP" ]; then osascript -e "tell application \"System Events\" to tell every desktop to set picture to \"$WP\"" > shots/wallpaper-set.txt 2>&1 || true; fi
+          sleep 3
           screencapture -x shots/desktop-before.png || true
           GLINT_TEST="$PWD/shots" /Applications/Glint.app/Contents/MacOS/Glint > shots/test-run.log 2>&1 &
           PID=$!
