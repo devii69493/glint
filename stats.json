@@ -1,0 +1,35 @@
+{
+  "platform": "darwin",
+  "arch": "x64",
+  "electron": "45.7.0",
+  "packaged": true,
+  "overlayVisible": true,
+  "overlayBounds": {
+    "x": 0,
+    "y": 25,
+    "width": 1920,
+    "height": 970
+  },
+  "skins": [
+    "terminal"
+  ],
+  "stats": {
+    "cpu": 100,
+    "cores": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "memUsed": 4545982464,
+    "memTotal": 15032385536,
+    "diskUsed": 234187055104,
+    "diskTotal": 348622118912,
+    "battery": null,
+    "netDown": 4444.582043343653,
+    "netUp": 1736.2229102167182,
+    "uptime": 264,
+    "host": "sjc20-cw756-cf874085-ba6e-40f8-8700-342ee922f5a7-867987CE1866",
+    "nowPlaying": null
+  }
+}

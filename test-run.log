@@ -1,0 +1,20 @@
+[2588:1210/160313.795380:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[2588:1210/160313.851798:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[2588:1210/160313.852296:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[2588:1210/160313.852421:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[2588:1210/160314.167927:ERROR:components/viz/service/main/viz_main_impl.cc:192] Exiting GPU process due to errors during initialization
+(electron) 'console-message' arguments are deprecated and will be removed. Please use Event<WebContentsConsoleMessageEventParams> object instead.
+2026-12-10 16:03:14.998 Glint Helper[2593:11603] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2026-12-10 16:03:14.999 Glint Helper[2593:11604] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2026-12-10 16:03:15.003 Glint Helper[2593:11603] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+[2648:1210/160315.181686:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[2648:1210/160315.182328:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[2648:1210/160315.182363:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[2648:1210/160315.182388:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[2648:1210/160315.304445:ERROR:components/viz/service/main/viz_main_impl.cc:192] Exiting GPU process due to errors during initialization
+[2650:1210/160337.111661:ERROR:gpu/command_buffer/service/shared_image/shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[2650:1210/160337.112895:ERROR:gpu/command_buffer/service/shared_image/shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[2650:1210/160337.113096:ERROR:gpu/command_buffer/service/shared_image/shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[2650:1210/160337.113235:ERROR:gpu/command_buffer/service/shared_image/shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[2650:1210/160337.113346:ERROR:gpu/command_buffer/service/shared_image/shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
+[2650:1210/160337.114140:ERROR:gpu/command_buffer/service/shared_image/shared_image_manager.cc:401] SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.
