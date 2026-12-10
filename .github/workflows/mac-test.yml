@@ -69,6 +69,7 @@ jobs:
         run: |
           mkdir -p shots
           sw_vers > shots/macos.txt; uname -m >> shots/macos.txt
+          screencapture -x shots/desktop-before.png || true
           GLINT_TEST="$PWD/shots" /Applications/Glint.app/Contents/MacOS/Glint > shots/test-run.log 2>&1 &
           PID=$!
           for i in $(seq 1 90); do kill -0 $PID 2>/dev/null || break; sleep 1; done
