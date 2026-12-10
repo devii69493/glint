@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; style-src 'self' 'unsafe-inline'; img-src 'self' file: data:; frame-src file:">
+<title>Glint Desktop</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+  body.test { background: linear-gradient(135deg, #1d2b4a, #5a3a6e 55%, #c96f5a); }
+  #root { position: absolute; inset: 0; }
+
+  body.edit { background: rgba(8, 10, 14, .38); }
+  body.edit #root { background-image: radial-gradient(rgba(255,255,255,.13) 1px, transparent 1px); background-size: 24px 24px; }
+  body.edit .w { cursor: grab; outline: 1.5px dashed rgba(255,255,255,.45); outline-offset: 5px; border-radius: 20px; }
+  body.edit .w.sel { outline: 2px solid var(--accent); z-index: 5; }
+  body.edit .w.drag { cursor: grabbing; }
+  .grab { display: none; position: absolute; inset: 0; z-index: 2; }
+  body.edit .grab { display: block; }
+
+  .tools { display: none; position: absolute; left: 0; bottom: calc(100% + 12px); z-index: 3; gap: 4px; padding: 4px; border-radius: 12px;
+    background: #14171c; border: 1px solid rgba(255,255,255,.14); font: 13px -apple-system, sans-serif; white-space: nowrap; }
+  .w.below .tools { bottom: auto; top: calc(100% + 12px); }
+  body.edit .w.sel .tools { display: flex; }
+  .tools button { all: unset; cursor: pointer; color: #fff; min-width: 30px; height: 30px; padding: 0 6px; text-align: center; border-radius: 8px; box-sizing: border-box; }
+  .tools button:hover { background: rgba(255,255,255,.14); }
+  .tools button:focus-visible { outline: 2px solid var(--accent); }
+  .tools .del:hover { background: #d8473c; }
+  .tools span { color: rgba(255,255,255,.6); align-self: center; padding: 0 6px; min-width: 38px; text-align: center; }
+
+  #banner { display: none; position: absolute; left: 50%; bottom: 36px; transform: translateX(-50%); z-index: 10; align-items: center; gap: 16px;
+    padding: 10px 10px 10px 20px; border-radius: 16px; background: #14171c; border: 1px solid rgba(255,255,255,.14);
+    color: #fff; font: 14px -apple-system, BlinkMacSystemFont, sans-serif; box-shadow: 0 18px 50px rgba(0,0,0,.5); }
+  body.edit #banner { display: flex; }
+  #banner small { color: rgba(255,255,255,.6); font-size: 13px; }
+  #banner button { all: unset; cursor: pointer; padding: 9px 16px; border-radius: 10px; font-weight: 650; }
+  #banner button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  #banner #done { background: var(--accent); color: #0b0d10; }
+  #banner #more { background: rgba(255,255,255,.1); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="banner">
+  <div><b>Arranging widgets</b><br><small>Drag to move · click one to resize or remove · Esc to finish</small></div>
+  <button id="more">Add widgets</button>
+  <button id="done">Done</button>
+</div>
+<script src="widgets.js"></script>
+<script src="runtime.js"></script>
+<script src="overlay.js"></script>
+</body>
+</html>

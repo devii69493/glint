@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; style-src 'self' 'unsafe-inline'; img-src 'self' file: data:; frame-src file:">
+<title>Glint</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo"></span>Glint</div>
+  <nav role="tablist">
+    <button role="tab" data-tab="gallery" aria-selected="true">Gallery</button>
+    <button role="tab" data-tab="active" aria-selected="false">On desktop <span id="count"></span></button>
+    <button role="tab" data-tab="look" aria-selected="false">Appearance</button>
+    <button role="tab" data-tab="skins" aria-selected="false">Skins</button>
+  </nav>
+  <button id="arrange" class="primary">Arrange widgets</button>
+</header>
+
+<main>
+  <section id="tab-gallery">
+    <h1>Add a widget</h1>
+    <p class="lead">Pick one and it appears on your desktop. Use Arrange widgets to drag it into place.</p>
+    <div id="gallery" class="grid"></div>
+    <h2>Start from a layout</h2>
+    <div id="presets" class="presets"></div>
+  </section>
+
+  <section id="tab-active" hidden>
+    <h1>On your desktop</h1>
+    <p class="lead">Adjust or remove the widgets you have added.</p>
+    <div id="active"></div>
+  </section>
+
+  <section id="tab-look" hidden>
+    <h1>Appearance</h1>
+    <p class="lead">These settings apply to every widget.</p>
+    <div class="look">
+      <div class="form">
+        <div class="field"><label>Accent colour</label><div id="swatches" class="swatches"></div></div>
+        <div class="field"><label>Text</label><div class="seg" data-key="text">
+          <button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+          <small>Light suits dark wallpapers; Dark suits bright ones.</small></div>
+        <div class="field"><label>Widget style</label><div class="seg" data-key="style">
+          <button data-v="card">Card</button><button data-v="bare">Bare</button><button data-v="outline">Outline</button></div></div>
+        <div class="field"><label>Typeface</label><div class="seg" data-key="font">
+          <button data-v="system">System</button><button data-v="rounded">Rounded</button><button data-v="mono">Mono</button><button data-v="serif">Serif</button></div></div>
+        <div class="field"><label class="check"><input type="checkbox" id="login"> Open Glint when I log in</label></div>
+      </div>
+      <div class="stage" id="lookStage"></div>
+    </div>
+  </section>
+
+  <section id="tab-skins" hidden>
+    <h1>Skins</h1>
+    <p class="lead">A skin is a folder with an <code>index.html</code>. Anything you can build with HTML and CSS can live on the desktop.</p>
+    <div class="skinbar"><button id="openSkins">Open skins folder</button><button id="reloadSkins">Reload</button></div>
+    <div id="skinlist" class="grid"></div>
+    <div class="howto">
+      <h2>Make your own</h2>
+      <ol>
+        <li>Create a folder inside the skins folder, for example <code>my-skin</code>.</li>
+        <li>Add <code>index.html</code> with your markup, styles and script.</li>
+        <li>Optionally add <code>skin.json</code>: <code>{ "name": "My Skin", "width": 320, "height": 160 }</code>.</li>
+        <li>Press Reload, then add it to the desktop.</li>
+      </ol>
+      <p>Glint sends live data to your skin once a second. Listen for it with
+      <code>window.addEventListener('message', e =&gt; e.data.stats)</code> — it includes <code>cpu</code>, <code>cores</code>,
+      <code>memUsed</code>, <code>memTotal</code>, <code>diskUsed</code>, <code>diskTotal</code>, <code>battery</code>,
+      <code>netDown</code>, <code>netUp</code> and <code>nowPlaying</code>. The sample skin shows the pattern.</p>
+    </div>
+  </section>
+</main>
+<script src="widgets.js"></script>
+<script src="runtime.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

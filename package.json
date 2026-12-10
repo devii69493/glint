@@ -1,0 +1,17 @@
+{
+  "name": "glint",
+  "productName": "Glint",
+  "version": "0.1.0",
+  "description": "Live desktop widgets for macOS",
+  "main": "src/main.js",
+  "author": "Devraj Rana",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@electron/packager": "*",
+    "electron": "*"
+  }
+}

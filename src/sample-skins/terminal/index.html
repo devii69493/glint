@@ -1,0 +1,42 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; }
+  body { box-sizing: border-box; padding: 16px 18px; border-radius: 14px; background: rgba(8, 12, 10, .82);
+    color: #b7f5c9; font: 13px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow: hidden; }
+  .p { color: var(--accent, #5ee6c8); }
+  .d { color: #5d7a68; }
+  .bar { letter-spacing: -1px; }
+</style>
+</head>
+<body>
+<div><span class="p">glint</span><span class="d">@</span><span id="host">mac</span> <span class="d">~ %</span> stats</div>
+<div>cpu  <span class="bar" id="cpuB"></span> <span id="cpu">--</span></div>
+<div>mem  <span class="bar" id="memB"></span> <span id="mem">--</span></div>
+<div>disk <span class="bar" id="dskB"></span> <span id="dsk">--</span></div>
+<div>net  <span class="d">down</span> <span id="dn">--</span> <span class="d">up</span> <span id="up">--</span></div>
+<div class="d" id="time"></div>
+<script>
+  // Glint posts { type: 'glint', now, stats, accent } to every skin once a second.
+  function bar(p) { var n = Math.round(p / 10); return '█'.repeat(n) + '░'.repeat(10 - n); }
+  function size(n) { var u = ['B', 'K', 'M', 'G']; var i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return n.toFixed(i ? 1 : 0) + u[i]; }
+  function set(id, v) { document.getElementById(id).textContent = v; }
+  window.addEventListener('message', function (e) {
+    var m = e.data;
+    if (!m || m.type !== 'glint' || !m.stats) return;
+    var s = m.stats;
+    if (m.accent) document.documentElement.style.setProperty('--accent', m.accent);
+    var mem = s.memTotal ? s.memUsed / s.memTotal * 100 : 0;
+    var dsk = s.diskTotal ? s.diskUsed / s.diskTotal * 100 : 0;
+    set('host', s.host || 'mac');
+    set('cpuB', bar(s.cpu)); set('cpu', s.cpu + '%');
+    set('memB', bar(mem)); set('mem', Math.round(mem) + '%');
+    set('dskB', bar(dsk)); set('dsk', Math.round(dsk) + '%');
+    set('dn', size(s.netDown) + '/s'); set('up', size(s.netUp) + '/s');
+    set('time', new Date(m.now).toLocaleString());
+  });
+</script>
+</body>
+</html>

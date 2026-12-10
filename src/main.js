@@ -1,0 +1,428 @@
+// Glint — live desktop widgets. Main process.
+const { app, BrowserWindow, ipcMain, Tray, Menu, screen, shell, nativeImage } = require('electron');
+const os = require('os');
+const fs = require('fs');
+const path = require('path');
+const { execFile } = require('child_process');
+const { pathToFileURL } = require('url');
+
+const isMac = process.platform === 'darwin';
+const TEST = !!process.env.GLINT_TEST;
+
+let overlay = null;
+let panel = null;
+let tray = null;
+let editing = false;
+let cfg = null;
+let quitting = false;
+
+const cfgPath = () => path.join(app.getPath('userData'), 'config.json');
+const skinsDir = () => path.join(app.getPath('userData'), 'skins');
+
+/* ---------------- config ---------------- */
+
+function defaultConfig() {
+  const wa = screen.getPrimaryDisplay().workArea;
+  const right = Math.max(40, wa.width - 380);
+  return {
+    version: 1,
+    theme: { accent: '#5ee6c8', text: 'light', style: 'card', font: 'system' },
+    launchAtLogin: false,
+    widgets: [
+      { id: 'w1', type: 'clock', x: 48, y: 48, scale: 1, opacity: 1, opts: { h24: false, seconds: false } },
+      { id: 'w2', type: 'date', x: 48, y: 200, scale: 1, opacity: 1, opts: {} },
+      { id: 'w3', type: 'system', x: right, y: 48, scale: 1, opacity: 1, opts: {} },
+      { id: 'w4', type: 'calendar', x: right, y: 250, scale: 1, opacity: 1, opts: {} }
+    ]
+  };
+}
+
+function loadConfig() {
+  try {
+    const c = JSON.parse(fs.readFileSync(cfgPath(), 'utf8'));
+    if (c && Array.isArray(c.widgets) && c.theme) return c;
+  } catch (e) { /* first run or unreadable file */ }
+  return defaultConfig();
+}
+
+let saveTimer = null;
+function saveConfig() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      fs.mkdirSync(path.dirname(cfgPath()), { recursive: true });
+      fs.writeFileSync(cfgPath(), JSON.stringify(cfg, null, 2));
+    } catch (e) { console.error('save failed', e); }
+  }, 150);
+}
+
+function broadcast(channel, payload, except) {
+  for (const w of [overlay, panel]) {
+    if (w && !w.isDestroyed() && w.webContents !== except) w.webContents.send(channel, payload);
+  }
+}
+
+/* ---------------- skins ---------------- */
+
+function installSampleSkins() {
+  if (fs.existsSync(skinsDir())) return;
+  const src = path.join(__dirname, 'sample-skins');
+  try {
+    for (const name of fs.readdirSync(src)) {
+      const from = path.join(src, name);
+      const to = path.join(skinsDir(), name);
+      fs.mkdirSync(to, { recursive: true });
+      for (const f of fs.readdirSync(from)) fs.writeFileSync(path.join(to, f), fs.readFileSync(path.join(from, f)));
+    }
+  } catch (e) { console.error('sample skins', e); }
+}
+
+function listSkins() {
+  const out = [];
+  let names = [];
+  try { names = fs.readdirSync(skinsDir()); } catch (e) { return out; }
+  for (const name of names) {
+    const dir = path.join(skinsDir(), name);
+    const html = path.join(dir, 'index.html');
+    try {
+      if (!fs.statSync(dir).isDirectory() || !fs.existsSync(html)) continue;
+      let meta = {};
+      try { meta = JSON.parse(fs.readFileSync(path.join(dir, 'skin.json'), 'utf8')); } catch (e) { /* optional */ }
+      out.push({
+        id: name,
+        name: String(meta.name || name),
+        desc: String(meta.description || 'Custom skin'),
+        w: Math.min(1200, Math.max(60, Number(meta.width) || 300)),
+        h: Math.min(1200, Math.max(40, Number(meta.height) || 160)),
+        url: pathToFileURL(html).href
+      });
+    } catch (e) { /* skip broken skin */ }
+  }
+  return out;
+}
+
+/* ---------------- system stats ---------------- */
+
+const stats = {
+  cpu: 0, cores: [], memUsed: 0, memTotal: os.totalmem(),
+  diskUsed: 0, diskTotal: 0, battery: null, netDown: 0, netUp: 0,
+  uptime: 0, host: os.hostname().replace(/\.local$/, ''), nowPlaying: null
+};
+
+let prevCpu = os.cpus();
+function sampleCpu() {
+  const cur = os.cpus();
+  let idleAll = 0, totalAll = 0;
+  const cores = [];
+  cur.forEach((c, i) => {
+    const p = prevCpu[i] || c;
+    let total = 0;
+    for (const k of Object.keys(c.times)) total += c.times[k] - p.times[k];
+    const idle = c.times.idle - p.times.idle;
+    idleAll += idle; totalAll += total;
+    cores.push(total > 0 ? Math.round((1 - idle / total) * 100) : 0);
+  });
+  prevCpu = cur;
+  stats.cpu = totalAll > 0 ? Math.round((1 - idleAll / totalAll) * 100) : 0;
+  stats.cores = cores;
+}
+
+function run(cmd, args) {
+  return new Promise((resolve) => {
+    execFile(cmd, args, { timeout: 4000 }, (err, stdout) => resolve(err ? '' : String(stdout)));
+  });
+}
+
+async function sampleMem() {
+  stats.memTotal = os.totalmem();
+  if (isMac) {
+    const out = await run('vm_stat', []);
+    const page = Number((out.match(/page size of (\d+) bytes/) || [])[1]) || 4096;
+    const get = (label) => Number((out.match(new RegExp(label + ':\\s+(\\d+)')) || [])[1]) || 0;
+    const used = (get('Pages active') + get('Pages wired down') + get('Pages occupied by compressor')) * page;
+    if (used > 0) { stats.memUsed = used; return; }
+  }
+  stats.memUsed = os.totalmem() - os.freemem();
+}
+
+function sampleDisk() {
+  const target = isMac && fs.existsSync('/System/Volumes/Data') ? '/System/Volumes/Data' : '/';
+  fs.statfs(target, (err, s) => {
+    if (err) return;
+    stats.diskTotal = s.blocks * s.bsize;
+    stats.diskUsed = (s.blocks - s.bavail) * s.bsize;
+  });
+}
+
+async function sampleBattery() {
+  if (!isMac) { stats.battery = null; return; }
+  const out = await run('pmset', ['-g', 'batt']);
+  const m = out.match(/(\d+)%;\s*([a-zA-Z ]+);/);
+  if (!m) { stats.battery = null; return; }
+  const time = (out.match(/(\d+:\d+) remaining/) || [])[1] || null;
+  stats.battery = { percent: Number(m[1]), state: m[2].trim(), ac: /AC Power/.test(out), time };
+}
+
+let prevNet = null;
+async function readNetBytes() {
+  if (isMac) {
+    const out = await run('netstat', ['-ibn']);
+    let rx = 0, tx = 0;
+    for (const line of out.split('\n')) {
+      const c = line.trim().split(/\s+/);
+      if (c.length < 10 || !/^en\d/.test(c[0]) || !/^<Link#/.test(c[2])) continue;
+      rx += Number(c[c.length - 5]) || 0;
+      tx += Number(c[c.length - 2]) || 0;
+    }
+    return { rx, tx };
+  }
+  try {
+    let rx = 0, tx = 0;
+    for (const line of fs.readFileSync('/proc/net/dev', 'utf8').split('\n').slice(2)) {
+      const [name, rest] = line.split(':');
+      if (!rest || name.trim() === 'lo') continue;
+      const c = rest.trim().split(/\s+/);
+      rx += Number(c[0]) || 0; tx += Number(c[8]) || 0;
+    }
+    return { rx, tx };
+  } catch (e) { return null; }
+}
+
+async function sampleNet() {
+  const cur = await readNetBytes();
+  const now = Date.now();
+  if (cur && prevNet) {
+    const dt = (now - prevNet.t) / 1000;
+    if (dt > 0) {
+      stats.netDown = Math.max(0, (cur.rx - prevNet.rx) / dt);
+      stats.netUp = Math.max(0, (cur.tx - prevNet.tx) / dt);
+    }
+  }
+  if (cur) prevNet = { ...cur, t: now };
+}
+
+async function sampleNowPlaying() {
+  if (!isMac || !cfg.widgets.some((w) => w.type === 'nowplaying')) { stats.nowPlaying = null; return; }
+  for (const appName of ['Spotify', 'Music']) {
+    const script =
+      `if application "${appName}" is running then\n` +
+      `tell application "${appName}"\n` +
+      `if player state is playing then return (name of current track) & "||" & (artist of current track)\n` +
+      `end tell\nend if\nreturn ""`;
+    const out = (await run('osascript', ['-e', script])).trim();
+    if (out.includes('||')) {
+      const [title, artist] = out.split('||');
+      stats.nowPlaying = { title, artist, app: appName };
+      return;
+    }
+  }
+  stats.nowPlaying = null;
+}
+
+let tick = 0;
+async function statsLoop() {
+  sampleCpu();
+  stats.uptime = os.uptime();
+  if (tick % 2 === 0) { sampleMem(); sampleNet(); }
+  if (tick % 5 === 0) sampleNowPlaying();
+  if (tick % 30 === 0) { sampleBattery(); sampleDisk(); }
+  tick++;
+  broadcast('stats', stats);
+}
+
+/* ---------------- weather (Open-Meteo, no key) ---------------- */
+
+const weatherCache = new Map();
+async function getWeather(city) {
+  city = String(city || '').trim().slice(0, 80);
+  if (!city) return { error: 'Set a city in the widget settings' };
+  const key = city.toLowerCase();
+  const hit = weatherCache.get(key);
+  if (hit && Date.now() - hit.t < 20 * 60 * 1000) return hit.data;
+  try {
+    const g = await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&name=' + encodeURIComponent(city))).json();
+    const loc = g.results && g.results[0];
+    if (!loc) return { error: 'City not found' };
+    const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.latitude + '&longitude=' + loc.longitude +
+      '&current=temperature_2m,weather_code,apparent_temperature&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=auto&forecast_days=4';
+    const f = await (await fetch(u)).json();
+    const data = {
+      city: loc.name,
+      temp: Math.round(f.current.temperature_2m),
+      feels: Math.round(f.current.apparent_temperature),
+      code: f.current.weather_code,
+      days: f.daily.time.slice(1, 4).map((d, i) => ({
+        date: d,
+        max: Math.round(f.daily.temperature_2m_max[i + 1]),
+        min: Math.round(f.daily.temperature_2m_min[i + 1]),
+        code: f.daily.weather_code[i + 1]
+      }))
+    };
+    weatherCache.set(key, { t: Date.now(), data });
+    return data;
+  } catch (e) {
+    return { error: 'Weather unavailable (offline?)' };
+  }
+}
+
+/* ---------------- windows ---------------- */
+
+const webPrefs = () => ({
+  preload: path.join(__dirname, 'preload.js'),
+  contextIsolation: true,
+  nodeIntegration: false,
+  sandbox: true
+});
+
+function createOverlay() {
+  if (overlay && !overlay.isDestroyed()) { overlay.removeAllListeners('closed'); overlay.destroy(); }
+  const wa = screen.getPrimaryDisplay().workArea;
+  const opts = {
+    x: wa.x, y: wa.y, width: wa.width, height: wa.height,
+    frame: false, transparent: true, hasShadow: false, resizable: false, movable: false,
+    minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true,
+    show: false, focusable: editing, roundedCorners: false,
+    backgroundColor: '#00000000',
+    webPreferences: webPrefs()
+  };
+  // Locked mode sits at the desktop level, under every app window.
+  if (!editing && isMac) opts.type = 'desktop';
+  overlay = new BrowserWindow(opts);
+  if (!editing) overlay.setIgnoreMouseEvents(true);
+  if (isMac) overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
+  overlay.loadFile(path.join(__dirname, 'overlay.html'), { query: { edit: editing ? '1' : '0', test: TEST ? '1' : '0' } });
+  overlay.once('ready-to-show', () => { if (editing) overlay.show(); else overlay.showInactive(); });
+  overlay.on('closed', () => { overlay = null; });
+}
+
+function createPanel() {
+  if (panel && !panel.isDestroyed()) { panel.show(); panel.focus(); return; }
+  panel = new BrowserWindow({
+    width: 980, height: 680, minWidth: 820, minHeight: 560,
+    title: 'Glint', backgroundColor: '#101216', show: false,
+    titleBarStyle: isMac ? 'hiddenInset' : 'default',
+    webPreferences: webPrefs()
+  });
+  panel.setMenuBarVisibility(false);
+  panel.loadFile(path.join(__dirname, 'panel.html'));
+  panel.once('ready-to-show', () => panel.show());
+  panel.on('close', (e) => { if (!quitting && isMac) { e.preventDefault(); panel.hide(); } });
+  panel.on('closed', () => { panel = null; });
+  if (editing) panel.setAlwaysOnTop(true, 'floating');
+}
+
+function setEditing(on) {
+  editing = !!on;
+  createOverlay();
+  if (panel && !panel.isDestroyed()) panel.setAlwaysOnTop(editing, 'floating');
+  broadcast('edit', editing);
+  buildTray();
+}
+
+function buildTray() {
+  if (!tray) {
+    const img = nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'trayTemplate.png'));
+    if (isMac) img.setTemplateImage(true);
+    try { tray = new Tray(img); } catch (e) { return; }
+    tray.setToolTip('Glint');
+  }
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Open Glint', click: createPanel },
+    { label: editing ? 'Finish Arranging' : 'Arrange Widgets', click: () => setEditing(!editing) },
+    { type: 'separator' },
+    { label: 'Open Skins Folder', click: () => shell.openPath(skinsDir()) },
+    { type: 'separator' },
+    { label: 'Quit Glint', click: () => { quitting = true; app.quit(); } }
+  ]));
+}
+
+/* ---------------- ipc ---------------- */
+
+function sanitizeConfig(c) {
+  if (!c || typeof c !== 'object' || !Array.isArray(c.widgets) || !c.theme) return null;
+  c.widgets = c.widgets.slice(0, 60).filter((w) => w && typeof w.id === 'string' && typeof w.type === 'string');
+  for (const w of c.widgets) {
+    w.x = Math.round(Number(w.x) || 0); w.y = Math.round(Number(w.y) || 0);
+    w.scale = Math.min(3, Math.max(0.4, Number(w.scale) || 1));
+    w.opacity = Math.min(1, Math.max(0.15, Number(w.opacity) || 1));
+    if (!w.opts || typeof w.opts !== 'object') w.opts = {};
+  }
+  return c;
+}
+
+function registerIpc() {
+  ipcMain.handle('config:get', () => cfg);
+  ipcMain.handle('config:set', (e, next) => {
+    const clean = sanitizeConfig(next);
+    if (!clean) return false;
+    const loginChanged = clean.launchAtLogin !== cfg.launchAtLogin;
+    cfg = clean;
+    saveConfig();
+    broadcast('config', cfg, e.sender);
+    if (loginChanged && app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!cfg.launchAtLogin });
+    return true;
+  });
+  ipcMain.handle('edit:get', () => editing);
+  ipcMain.handle('edit:set', (e, on) => { setEditing(on); return editing; });
+  ipcMain.handle('skins:list', () => listSkins());
+  ipcMain.handle('skins:open', () => { fs.mkdirSync(skinsDir(), { recursive: true }); return shell.openPath(skinsDir()); });
+  ipcMain.handle('weather:get', (e, city) => getWeather(city));
+  ipcMain.handle('screen:size', () => screen.getPrimaryDisplay().workArea);
+  ipcMain.handle('panel:open', () => createPanel());
+}
+
+/* ---------------- test hook (headless screenshots) ---------------- */
+
+async function runTest() {
+  try { await runTestInner(); } catch (e) {
+    try { fs.writeFileSync(path.join(process.env.GLINT_TEST, 'error.txt'), String(e && e.stack || e)); } catch (e2) { /* ignore */ }
+    quitting = true; app.exit(1);
+  }
+}
+
+async function runTestInner() {
+  const out = process.env.GLINT_TEST;
+  fs.mkdirSync(out, { recursive: true });
+  await new Promise((r) => setTimeout(r, 6000));
+  fs.writeFileSync(path.join(out, 'stats.json'), JSON.stringify({ platform: process.platform, arch: process.arch, electron: process.versions.electron, packaged: app.isPackaged, overlayVisible: overlay.isVisible(), overlayBounds: overlay.getBounds(), skins: listSkins().map((s) => s.id), stats }, null, 2));
+  fs.writeFileSync(path.join(out, 'overlay.png'), (await overlay.webContents.capturePage()).toPNG());
+  fs.writeFileSync(path.join(out, 'panel-gallery.png'), (await panel.webContents.capturePage()).toPNG());
+  for (const tab of ['active', 'look', 'skins']) {
+    await panel.webContents.executeJavaScript(`document.querySelector('[data-tab="${tab}"]').click()`);
+    await new Promise((r) => setTimeout(r, 500));
+    fs.writeFileSync(path.join(out, 'panel-' + tab + '.png'), (await panel.webContents.capturePage()).toPNG());
+  }
+  setEditing(true);
+  await new Promise((r) => setTimeout(r, 2000));
+  await overlay.webContents.executeJavaScript(`document.querySelector('.w') && document.querySelector('.w').dispatchEvent(new MouseEvent('mousedown',{bubbles:true,clientX:60,clientY:60}));document.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}))`);
+  await new Promise((r) => setTimeout(r, 400));
+  fs.writeFileSync(path.join(out, 'overlay-edit.png'), (await overlay.webContents.capturePage()).toPNG());
+  quitting = true;
+  app.quit();
+}
+
+/* ---------------- lifecycle ---------------- */
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', createPanel);
+  app.whenReady().then(() => {
+    cfg = loadConfig();
+    installSampleSkins();
+    registerIpc();
+    createOverlay();
+    createPanel();
+    buildTray();
+    statsLoop();
+    setInterval(statsLoop, 1000);
+    screen.on('display-metrics-changed', () => createOverlay());
+    app.on('activate', createPanel);
+    for (const w of [overlay, panel]) {
+      w.webContents.on('console-message', (e, level, msg) => { if (TEST || level >= 2) console.log('[renderer]', msg); });
+    }
+    if (TEST) runTest();
+  });
+  app.on('before-quit', () => { quitting = true; });
+  app.on('window-all-closed', () => { if (!isMac) app.quit(); });
+}

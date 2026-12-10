@@ -1,0 +1,22 @@
+GLINT 0.1 - live desktop widgets for macOS
+
+INSTALL
+1. Drag Glint into the Applications folder.
+2. Open Terminal and run this once:
+
+   xattr -cr /Applications/Glint.app
+
+3. Open Glint from Applications.
+
+WHY STEP 2
+This build is not yet signed with an Apple Developer ID, so macOS blocks it
+by default ("Glint is damaged" or "cannot be opened"). The command removes
+the download quarantine flag. If it still will not open, also run:
+
+   codesign --force --deep --sign - /Applications/Glint.app
+
+USING IT
+- Gallery: click Add on any widget.
+- Arrange widgets: drag to move, click one to resize or remove, Esc to finish.
+- Menu bar icon: open Glint, arrange, skins folder, quit.
+- Skins: any folder with an index.html. See the Skins tab.

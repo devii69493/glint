@@ -1,0 +1,113 @@
+name: Mac build and test
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Package app (Apple Silicon and Intel)
+        run: |
+          for A in arm64 x64; do
+            npx electron-packager . Glint --platform=darwin --arch=$A --out=out \
+              --icon=assets/icon.icns --app-bundle-id=com.devrajrana.glint \
+              --app-category-type=public.app-category.utilities --app-version=0.1.0 \
+              --no-asar --overwrite --ignore='^/(out|dist|stage|shots|packaging|\.github)'
+          done
+
+      - name: Ad-hoc sign
+        run: |
+          for A in arm64 x64; do
+            codesign --force --deep --sign - "out/Glint-darwin-$A/Glint.app"
+            codesign --verify --deep --strict --verbose=2 "out/Glint-darwin-$A/Glint.app"
+          done
+
+      - name: Build disk images
+        run: |
+          mkdir -p dist
+          for A in arm64 x64; do
+            N=$([ "$A" = arm64 ] && echo AppleSilicon || echo Intel)
+            rm -rf stage && mkdir stage
+            cp -R "out/Glint-darwin-$A/Glint.app" stage/
+            ln -s /Applications stage/Applications
+            cp "packaging/READ ME FIRST.txt" stage/
+            hdiutil create -volname Glint -srcfolder stage -ov -format UDZO "dist/Glint-0.1.0-$N.dmg"
+          done
+          ls -lh dist
+
+      - name: Install from the disk image
+        run: |
+          hdiutil attach dist/Glint-0.1.0-AppleSilicon.dmg -nobrowse -mountpoint /Volumes/GlintTest
+          ls -la /Volumes/GlintTest
+          rm -rf /Applications/Glint.app
+          cp -R /Volumes/GlintTest/Glint.app /Applications/
+          hdiutil detach /Volumes/GlintTest
+          codesign --verify --deep --strict /Applications/Glint.app
+
+      - name: Launch test (built-in screenshot run)
+        run: |
+          mkdir -p shots
+          sw_vers > shots/macos.txt; uname -m >> shots/macos.txt
+          GLINT_TEST="$PWD/shots" /Applications/Glint.app/Contents/MacOS/Glint > shots/test-run.log 2>&1 &
+          PID=$!
+          for i in $(seq 1 90); do kill -0 $PID 2>/dev/null || break; sleep 1; done
+          if kill -0 $PID 2>/dev/null; then echo "test run did not exit in 90s" | tee shots/timeout.txt; kill -9 $PID; fi
+          ls -la shots
+          test -f shots/overlay.png
+          test ! -f shots/error.txt
+
+      - name: Launch test (normal launch, real desktop screenshot)
+        run: |
+          open -a /Applications/Glint.app
+          sleep 12
+          pgrep -lf "Glint.app/Contents/MacOS/Glint" | tee shots/process.txt
+          screencapture -x shots/desktop-with-glint.png || echo "screencapture failed" > shots/screencapture-failed.txt
+          ls -la "$HOME/Library/Application Support/Glint" | tee shots/userdata.txt || true
+          cat "$HOME/Library/Application Support/Glint/config.json" > shots/config.json || true
+          pkill -f "Glint.app/Contents/MacOS/Glint" || true
+
+      - name: Upload disk images
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: glint-dmg
+          path: dist/*.dmg
+
+      - name: Upload test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: glint-test-output
+          path: shots
+
+      - name: Publish test output to mac-test-results branch
+        if: always()
+        run: |
+          echo "${{ job.status }}" > shots/job-status.txt
+          echo "$GITHUB_SHA" > shots/commit.txt
+          ls -lh dist > shots/dist.txt 2>&1 || true
+          TMP=$(mktemp -d)
+          cp -R shots/. "$TMP/"
+          cd "$TMP"
+          git init -q -b mac-test-results
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Mac test results for $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" mac-test-results
