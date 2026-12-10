@@ -10,7 +10,11 @@ permissions:
 
 jobs:
   mac:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -53,7 +57,8 @@ jobs:
 
       - name: Install from the disk image
         run: |
-          hdiutil attach dist/Glint-0.1.0-AppleSilicon.dmg -nobrowse -mountpoint /Volumes/GlintTest
+          N=$([ "$(uname -m)" = arm64 ] && echo AppleSilicon || echo Intel)
+          hdiutil attach "dist/Glint-0.1.0-$N.dmg" -nobrowse -mountpoint /Volumes/GlintTest
           ls -la /Volumes/GlintTest
           rm -rf /Applications/Glint.app
           cp -R /Volumes/GlintTest/Glint.app /Applications/
@@ -86,17 +91,17 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: glint-dmg
+          name: glint-dmg-${{ matrix.os }}
           path: dist/*.dmg
 
       - name: Upload test output
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: glint-test-output
+          name: glint-test-output-${{ matrix.os }}
           path: shots
 
-      - name: Publish test output to mac-test-results branch
+      - name: Publish test output to a results branch
         if: always()
         run: |
           echo "${{ job.status }}" > shots/job-status.txt
@@ -105,9 +110,9 @@ jobs:
           TMP=$(mktemp -d)
           cp -R shots/. "$TMP/"
           cd "$TMP"
-          git init -q -b mac-test-results
+          git init -q -b results
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add -A
           git commit -q -m "Mac test results for $GITHUB_SHA"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" mac-test-results
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "results:mac-test-results-${{ matrix.os }}"
