@@ -316,7 +316,7 @@ function createOverlay() {
     minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true,
     show: false, focusable: editing, roundedCorners: false, enableLargerThanScreen: true,
     backgroundColor: '#00000000',
-    webPreferences: webPrefs()
+    webPreferences: Object.assign(webPrefs(), { backgroundThrottling: false })
   };
   // Locked mode sits at the desktop level, under every app window.
   if (!editing && isMac) opts.type = 'desktop';
@@ -473,6 +473,10 @@ async function runTestInner() {
 /* ---------------- lifecycle ---------------- */
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// Keep the wallpaper running while other windows cover the desktop.
+app.commandLine.appendSwitch('disable-features', 'MacWebContentsOcclusion,CalculateNativeWinOcclusion');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();

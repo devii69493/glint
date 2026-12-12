@@ -48,7 +48,7 @@
     const isCanvas = !isVideo && !isYt && wp.type !== 'none' && WP.LIST.some((x) => x.id === wp.type);
     document.body.classList.toggle('wp-yt', isYt);
     const ytSrc = isYt ? 'https://www.youtube-nocookie.com/embed/' + wp.youtube + '?autoplay=1&mute=1&loop=1&playlist=' + wp.youtube +
-      '&controls=0&playsinline=1&rel=0&iv_load_policy=3&disablekb=1&fs=0' : 'about:blank';
+      '&controls=0&playsinline=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1' : 'about:blank';
     if (wpYt.dataset.src !== ytSrc) { wpYt.dataset.src = ytSrc; wpYt.src = ytSrc; }
     document.body.classList.toggle('wp-video', !!isVideo);
     document.body.classList.toggle('wp-canvas', !!isCanvas);
@@ -56,6 +56,14 @@
     else { wpVideo.removeAttribute('src'); wpVideo.load(); }
     if (isCanvas) stopWp = WP.start(wpCanvas, wp.type, { width: wpRect[2], height: wpRect[3], accent: cfg.theme.accent, speed: wp.speed });
   }
+
+  // YouTube pauses or shows its play button whenever it thinks nobody is watching; keep telling it to play, muted.
+  setInterval(() => {
+    if (!document.body.classList.contains('wp-yt') || !wpYt.contentWindow) return;
+    for (const func of ['mute', 'playVideo']) {
+      wpYt.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: [] }), 'https://www.youtube-nocookie.com');
+    }
+  }, 1500);
 
   /* ----- widgets ----- */
   function place(n, w) {
