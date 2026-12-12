@@ -2,6 +2,7 @@
 (async function () {
   const GW = window.GlintWidgets;
   const RT = window.GlintRuntime;
+  const WP = window.GlintWallpapers;
   const $ = (s) => document.querySelector(s);
 
   let cfg = await window.glint.invoke('config:get');
@@ -168,22 +169,89 @@
     const custom = document.createElement('input');
     custom.type = 'color'; custom.value = /^#[0-9a-f]{6}$/i.test(cfg.theme.accent) ? cfg.theme.accent : '#5ee6c8';
     custom.setAttribute('aria-label', 'Custom accent colour');
-    custom.addEventListener('input', () => { cfg.theme.accent = custom.value; commit(); renderLook(); });
+    custom.addEventListener('input', () => { cfg.theme.accent = custom.value; delete cfg.theme.id; commit(); renderLook(); });
     sw.replaceChildren(...SWATCHES.map((c) => {
       const b = document.createElement('button');
       b.style.background = c; b.setAttribute('aria-label', 'Accent ' + c);
       b.classList.toggle('on', cfg.theme.accent.toLowerCase() === c);
-      b.addEventListener('click', () => { cfg.theme.accent = c; commit(); renderLook(); });
+      b.addEventListener('click', () => { cfg.theme.accent = c; delete cfg.theme.id; commit(); renderLook(); });
       return b;
     }), custom);
     document.querySelectorAll('.seg').forEach((seg) => {
       seg.querySelectorAll('button').forEach((b) => {
         b.classList.toggle('on', cfg.theme[seg.dataset.key] === b.dataset.v);
-        b.onclick = () => { cfg.theme[seg.dataset.key] = b.dataset.v; commit(); renderLook(); };
+        b.onclick = () => {
+          cfg.theme[seg.dataset.key] = b.dataset.v; delete cfg.theme.id;
+          if (seg.dataset.key === 'text') { delete cfg.theme.bg; delete cfg.theme.fg; }
+          commit(); renderLook();
+        };
       });
     });
     $('#login').checked = !!cfg.launchAtLogin;
+    const rad = cfg.theme.radius == null ? 20 : cfg.theme.radius;
+    $('#radius').value = rad; $('#radiusLabel').textContent = 'Corner radius · ' + rad + 'px';
+    document.querySelectorAll('.tcard').forEach((el) => el.classList.toggle('on', el.dataset.id === cfg.theme.id));
   }
+  $('#radius').addEventListener('input', (e) => { cfg.theme.radius = Number(e.target.value); delete cfg.theme.id; commit(); renderLook(); });
+
+  function renderThemes() {
+    $('#themes').replaceChildren(...GW.THEMES.map((t) => {
+      const b = document.createElement('button');
+      b.className = 'tcard'; b.dataset.id = t.id; b.setAttribute('aria-label', t.name + ' theme');
+      GW.applyTheme(b, t);
+      const stage = document.createElement('div'); stage.className = 'stage';
+      stage.appendChild(makePreview('clock', {}, 150, 84));
+      const name = document.createElement('div'); name.className = 'tname';
+      const dot = document.createElement('i'); dot.style.background = t.accent;
+      name.append(dot, t.name);
+      b.append(stage, name);
+      b.addEventListener('click', () => { cfg.theme = Object.assign({}, t); delete cfg.theme.name; commit(); renderLook(); });
+      return b;
+    }));
+  }
+
+  /* ---------- wallpapers ---------- */
+  let wpStops = [];
+  function stopWpPreviews() { for (const s of wpStops) s(); wpStops = []; }
+  function setWallpaper(patch) { cfg.wallpaper = Object.assign({}, cfg.wallpaper, patch); commit(); renderWallpapers(); }
+
+  function wpCard(id, name, desc, stageEl, action) {
+    const c = document.createElement('div'); c.className = 'card wcard';
+    const on = cfg.wallpaper.type === id; c.classList.toggle('on', on);
+    const meta = document.createElement('div'); meta.className = 'meta';
+    meta.innerHTML = `<div><b>${GW.esc(name)}</b><small>${GW.esc(desc)}</small></div>`;
+    const btn = document.createElement('button');
+    btn.textContent = action.label || (on ? 'In use' : 'Use'); btn.classList.toggle('on', on && !action.label);
+    btn.setAttribute('aria-label', (action.label || 'Use') + ' ' + name);
+    btn.addEventListener('click', action.run);
+    meta.appendChild(btn); c.append(stageEl, meta);
+    return c;
+  }
+
+  function renderWallpapers() {
+    stopWpPreviews();
+    const wp = cfg.wallpaper;
+    const visible = !$('#tab-wallpaper').hidden;
+    const cards = [];
+    const none = document.createElement('div'); none.className = 'stage none'; none.textContent = 'Your normal wallpaper';
+    cards.push(wpCard('none', 'None', 'Keep the macOS wallpaper', none, { run: () => setWallpaper({ type: 'none' }) }));
+    for (const w of WP.LIST) {
+      const stage = document.createElement('div'); stage.className = 'stage';
+      const cv = document.createElement('canvas'); stage.appendChild(cv);
+      if (visible) wpStops.push(WP.start(cv, w.id, { width: 300, height: 150, small: true, accent: cfg.theme.accent, speed: wp.speed }));
+      cards.push(wpCard(w.id, w.name, w.desc, stage, { run: () => setWallpaper({ type: w.id }) }));
+    }
+    const vs = document.createElement('div'); vs.className = 'stage video';
+    vs.textContent = wp.videoName ? wp.videoName : 'MP4, MOV or WebM from your Mac';
+    const pick = async () => { const f = await window.glint.invoke('wallpaper:pick'); if (f) setWallpaper({ type: 'video', video: f.url, videoName: f.name }); };
+    cards.push(wpCard('video', 'Your own video', 'Loops silently behind your widgets', vs,
+      wp.video && wp.type !== 'video' ? { run: () => setWallpaper({ type: 'video' }) } : { label: wp.type === 'video' ? 'Change…' : 'Choose…', run: pick }));
+    $('#wallpapers').replaceChildren(...cards);
+    $('#dim').value = wp.dim; $('#dimLabel').textContent = 'Dim · ' + Math.round(wp.dim * 100) + '%';
+    $('#speed').value = wp.speed; $('#speedLabel').textContent = 'Speed · ' + Number(wp.speed).toFixed(1) + '×';
+  }
+  $('#dim').addEventListener('input', (e) => { cfg.wallpaper.dim = Number(e.target.value); commit(); $('#dimLabel').textContent = 'Dim · ' + Math.round(cfg.wallpaper.dim * 100) + '%'; });
+  $('#speed').addEventListener('change', (e) => setWallpaper({ speed: Number(e.target.value) }));
   $('#login').addEventListener('change', (e) => { cfg.launchAtLogin = e.target.checked; commit(); });
 
   /* ---------- skins ---------- */
@@ -201,6 +269,7 @@
       document.querySelectorAll('nav [role="tab"]').forEach((x) => x.setAttribute('aria-selected', String(x === t)));
       document.querySelectorAll('main > section').forEach((s) => { s.hidden = s.id !== 'tab-' + t.dataset.tab; });
       if (t.dataset.tab === 'active') renderActive();
+      renderWallpapers(); // starts previews only while the Wallpapers tab is showing
       $('main').scrollTop = 0;
     });
   });
@@ -212,12 +281,14 @@
   }
   arrange.addEventListener('click', async () => { editing = await window.glint.invoke('edit:set', !editing); showEditing(); });
   window.glint.on('edit', (on) => { editing = on; showEditing(); });
-  window.glint.on('config', (next) => { cfg = next; renderLook(); renderActive(); });
+  window.glint.on('config', (next) => { cfg = next; renderLook(); renderActive(); renderWallpapers(); });
 
   /* ---------- boot ---------- */
   renderGallery();
   renderPresets();
   renderSkins();
+  renderThemes();
+  renderWallpapers();
   $('#lookStage').append(makePreview('clock', {}, 300, 150), makePreview('system', {}, 300, 150));
   renderLook();
   renderActive();

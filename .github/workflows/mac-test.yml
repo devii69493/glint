@@ -10,11 +10,8 @@ permissions:
 
 jobs:
   mac:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, macos-15-intel]
-    runs-on: ${{ matrix.os }}
+    # Intel runner: GitHub's Apple Silicon runners were not picking up jobs. Both builds are still produced.
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +28,7 @@ jobs:
           for A in arm64 x64; do
             npx electron-packager . Glint --platform=darwin --arch=$A --out=out \
               --icon=assets/icon.icns --app-bundle-id=com.devrajrana.glint \
-              --app-category-type=public.app-category.utilities --app-version=0.1.0 \
+              --app-category-type=public.app-category.utilities --app-version=0.2.0 \
               --no-asar --overwrite --ignore='^/(out|dist|stage|shots|packaging|\.github)'
           done
 
@@ -51,14 +48,14 @@ jobs:
             cp -R "out/Glint-darwin-$A/Glint.app" stage/
             ln -s /Applications stage/Applications
             cp "packaging/READ ME FIRST.txt" stage/
-            hdiutil create -volname Glint -srcfolder stage -ov -format UDZO "dist/Glint-0.1.0-$N.dmg"
+            hdiutil create -volname Glint -srcfolder stage -ov -format UDZO "dist/Glint-0.2.0-$N.dmg"
           done
           ls -lh dist
 
       - name: Install from the disk image
         run: |
           N=$([ "$(uname -m)" = arm64 ] && echo AppleSilicon || echo Intel)
-          hdiutil attach "dist/Glint-0.1.0-$N.dmg" -nobrowse -mountpoint /Volumes/GlintTest
+          hdiutil attach "dist/Glint-0.2.0-$N.dmg" -nobrowse -mountpoint /Volumes/GlintTest
           ls -la /Volumes/GlintTest
           rm -rf /Applications/Glint.app
           cp -R /Volumes/GlintTest/Glint.app /Applications/
@@ -84,8 +81,10 @@ jobs:
 
       - name: Launch test (normal launch, real desktop screenshot)
         run: |
+          mkdir -p "$HOME/Library/Application Support/Glint"
+          cp packaging/test-config.json "$HOME/Library/Application Support/Glint/config.json"
           open -a /Applications/Glint.app
-          sleep 12
+          sleep 14
           pgrep -lf "Glint.app/Contents/MacOS/Glint" | tee shots/process.txt
           screencapture -x shots/desktop-with-glint.png || echo "screencapture failed" > shots/screencapture-failed.txt
           ls -la "$HOME/Library/Application Support/Glint" | tee shots/userdata.txt || true
@@ -96,14 +95,14 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: glint-dmg-${{ matrix.os }}
+          name: glint-dmg
           path: dist/*.dmg
 
       - name: Upload test output
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: glint-test-output-${{ matrix.os }}
+          name: glint-test-output
           path: shots
 
       - name: Publish test output to a results branch
@@ -120,4 +119,4 @@ jobs:
           git config user.email "github-actions@users.noreply.github.com"
           git add -A
           git commit -q -m "Mac test results for $GITHUB_SHA"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "results:mac-test-results-${{ matrix.os }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "results:mac-test-results"

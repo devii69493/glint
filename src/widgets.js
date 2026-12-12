@@ -207,11 +207,70 @@
     serif: 'ui-serif, "New York", Georgia, serif'
   };
 
+  const THEMES = [
+    { id: 'mint', name: 'Mint', accent: '#5ee6c8', text: 'light', style: 'card', font: 'system' },
+    { id: 'midnight', name: 'Midnight', accent: '#7aa8ff', text: 'light', style: 'card', font: 'system', bg: 'rgba(10,14,34,.72)' },
+    { id: 'sunset', name: 'Sunset', accent: '#ff8a5c', text: 'light', style: 'card', font: 'rounded', bg: 'rgba(44,16,26,.64)' },
+    { id: 'ocean', name: 'Ocean', accent: '#38bdf8', text: 'light', style: 'card', font: 'rounded', bg: 'rgba(6,26,42,.68)', radius: 26 },
+    { id: 'forest', name: 'Forest', accent: '#86efac', text: 'light', style: 'card', font: 'system', bg: 'rgba(10,28,19,.7)' },
+    { id: 'gold', name: 'Gold Leaf', accent: '#ffd166', text: 'light', style: 'card', font: 'serif', bg: 'rgba(24,18,8,.72)', radius: 10 },
+    { id: 'nightshade', name: 'Nightshade', accent: '#bd93f9', text: 'light', style: 'card', font: 'system', bg: 'rgba(38,36,56,.8)', fg: '#f4f1ff' },
+    { id: 'frost', name: 'Frost', accent: '#88c0d0', text: 'light', style: 'card', font: 'system', bg: 'rgba(46,52,64,.8)', fg: '#eceff4', radius: 12 },
+    { id: 'glass', name: 'Glass', accent: '#ffffff', text: 'light', style: 'card', font: 'system', bg: 'rgba(255,255,255,.14)', radius: 24 },
+    { id: 'terminal', name: 'Terminal', accent: '#39ff14', text: 'light', style: 'card', font: 'mono', bg: 'rgba(0,10,2,.84)', fg: '#b7f5c9', radius: 6 },
+    { id: 'neon', name: 'Neon', accent: '#ff2bd6', text: 'light', style: 'outline', font: 'rounded', bg: 'rgba(14,4,26,.62)', glow: true },
+    { id: 'blueprint', name: 'Blueprint', accent: '#7dd3fc', text: 'light', style: 'outline', font: 'mono', bg: 'rgba(8,32,66,.55)', radius: 4 },
+    { id: 'ember', name: 'Ember', accent: '#ff5d5d', text: 'light', style: 'outline', font: 'system', bg: 'rgba(26,8,8,.6)', glow: true, radius: 14 },
+    { id: 'mono', name: 'Mono', accent: '#ffffff', text: 'light', style: 'bare', font: 'system' },
+    { id: 'ink', name: 'Ink', accent: '#111418', text: 'dark', style: 'bare', font: 'serif' },
+    { id: 'paper', name: 'Paper', accent: '#c2410c', text: 'dark', style: 'card', font: 'serif', bg: 'rgba(250,246,236,.88)', radius: 8 },
+    { id: 'sakura', name: 'Sakura', accent: '#e85d9c', text: 'dark', style: 'card', font: 'rounded', bg: 'rgba(255,238,245,.8)', fg: '#4a2334', radius: 26 },
+    { id: 'sandstone', name: 'Sandstone', accent: '#cb4b16', text: 'dark', style: 'card', font: 'system', bg: 'rgba(253,246,227,.86)', fg: '#4f6268' },
+    { id: 'candy', name: 'Candy', accent: '#fb7185', text: 'dark', style: 'card', font: 'rounded', bg: 'rgba(255,255,255,.78)', radius: 30 },
+    { id: 'sky', name: 'Sky', accent: '#2563eb', text: 'dark', style: 'card', font: 'system', bg: 'rgba(232,242,255,.82)', fg: '#10233f', radius: 18 }
+  ];
+
+  function lum(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return 1;
+    const n = parseInt(m[1], 16);
+    return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  }
+  const mix = (c, pct) => `color-mix(in srgb, ${c} ${pct}%, transparent)`;
+
+  // Sets every theme variable inline on `root`, so themes can be nested (e.g. preview cards).
   function applyTheme(root, theme) {
-    root.style.setProperty('--accent', theme.accent || '#5ee6c8');
-    root.style.setProperty('--wfont', FONTS[theme.font] || FONTS.system);
-    root.dataset.text = theme.text === 'dark' ? 'dark' : 'light';
-    root.dataset.style = ['card', 'bare', 'outline'].includes(theme.style) ? theme.style : 'card';
+    const t = theme || {};
+    const dark = t.text === 'dark';
+    const accent = t.accent || '#5ee6c8';
+    const fg = t.fg || (dark ? '#14161a' : '#ffffff');
+    const style = ['card', 'bare', 'outline'].includes(t.style) ? t.style : 'card';
+    const radius = Math.min(40, Math.max(0, t.radius == null ? 20 : Number(t.radius) || 0));
+    const tshadow = dark ? '0 1px 10px rgba(255,255,255,.5)' : '0 1px 12px rgba(0,0,0,.45)';
+    const v = {
+      '--accent': accent, '--fg': fg, '--fg2': mix(fg, 66), '--fg3': mix(fg, 15),
+      '--wfont': FONTS[t.font] || FONTS.system, '--radius': radius + 'px',
+      '--on-accent': lum(accent) > 0.55 ? '#0b0d10' : '#ffffff',
+      '--stage': dark
+        ? 'radial-gradient(120% 120% at 15% 10%, #f4e7d3 0%, #dfe7f0 50%, #c9d8ea 100%)'
+        : 'radial-gradient(120% 120% at 15% 10%, #33507f 0%, #3b2f63 45%, #6b3550 100%)'
+    };
+    if (style === 'card') {
+      v['--card-bg'] = t.bg || (dark ? 'rgba(255,255,255,.62)' : 'rgba(16,18,24,.56)');
+      v['--card-border'] = '1px solid ' + mix(fg, 10);
+      v['--card-shadow'] = '0 10px 34px rgba(0,0,0,.22)';
+      v['--text-shadow'] = 'none';
+    } else if (style === 'bare') {
+      v['--card-bg'] = 'transparent'; v['--card-border'] = '1px solid transparent';
+      v['--card-shadow'] = 'none'; v['--text-shadow'] = tshadow;
+    } else {
+      v['--card-bg'] = t.bg || 'transparent';
+      v['--card-border'] = '1.5px solid ' + (t.glow ? accent : mix(fg, 66));
+      v['--card-shadow'] = t.glow ? `0 0 22px ${mix(accent, 55)}, inset 0 0 14px ${mix(accent, 18)}` : 'none';
+      v['--text-shadow'] = t.bg ? 'none' : tshadow;
+    }
+    for (const k of Object.keys(v)) root.style.setProperty(k, v[k]);
+    root.dataset.text = dark ? 'dark' : 'light';
   }
 
   function defFor(type, skins) {
@@ -254,5 +313,5 @@
     try { def.update(el, w, ctx); } catch (e) { console.error('widget ' + w.type, e); }
   }
 
-  window.GlintWidgets = { CATALOG, FONTS, applyTheme, defFor, mount, update, esc };
+  window.GlintWidgets = { CATALOG, FONTS, THEMES, applyTheme, defFor, mount, update, esc };
 })();

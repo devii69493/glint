@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; style-src 'self' 'unsafe-inline'; img-src 'self' file: data:; frame-src file:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; style-src 'self' 'unsafe-inline'; img-src 'self' file: data:; media-src file:; frame-src file:">
 <title>Glint</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="panel.css">
@@ -13,7 +13,8 @@
   <nav role="tablist">
     <button role="tab" data-tab="gallery" aria-selected="true">Gallery</button>
     <button role="tab" data-tab="active" aria-selected="false">On desktop <span id="count"></span></button>
-    <button role="tab" data-tab="look" aria-selected="false">Appearance</button>
+    <button role="tab" data-tab="themes" aria-selected="false">Themes</button>
+    <button role="tab" data-tab="wallpaper" aria-selected="false">Wallpapers</button>
     <button role="tab" data-tab="skins" aria-selected="false">Skins</button>
   </nav>
   <button id="arrange" class="primary">Arrange widgets</button>
@@ -34,9 +35,11 @@
     <div id="active"></div>
   </section>
 
-  <section id="tab-look" hidden>
-    <h1>Appearance</h1>
-    <p class="lead">These settings apply to every widget.</p>
+  <section id="tab-themes" hidden>
+    <h1>Themes</h1>
+    <p class="lead">Pick a theme to restyle every widget at once, then fine-tune it below.</p>
+    <div id="themes" class="tgrid"></div>
+    <h2>Fine-tune</h2>
     <div class="look">
       <div class="form">
         <div class="field"><label>Accent colour</label><div id="swatches" class="swatches"></div></div>
@@ -47,10 +50,22 @@
           <button data-v="card">Card</button><button data-v="bare">Bare</button><button data-v="outline">Outline</button></div></div>
         <div class="field"><label>Typeface</label><div class="seg" data-key="font">
           <button data-v="system">System</button><button data-v="rounded">Rounded</button><button data-v="mono">Mono</button><button data-v="serif">Serif</button></div></div>
+        <div class="field"><label for="radius" id="radiusLabel">Corner radius</label><input type="range" id="radius" min="0" max="36" step="1"></div>
         <div class="field"><label class="check"><input type="checkbox" id="login"> Open Glint when I log in</label></div>
       </div>
       <div class="stage" id="lookStage"></div>
     </div>
+  </section>
+
+  <section id="tab-wallpaper" hidden>
+    <h1>Wallpapers</h1>
+    <p class="lead">An animated wallpaper plays behind your widgets and desktop icons. Most pick up your theme's accent colour.</p>
+    <div id="wallpapers" class="grid"></div>
+    <div class="wpopts">
+      <div class="field"><label id="dimLabel" for="dim">Dim</label><input type="range" id="dim" min="0" max="0.8" step="0.05"></div>
+      <div class="field"><label id="speedLabel" for="speed">Speed</label><input type="range" id="speed" min="0.2" max="3" step="0.1"></div>
+    </div>
+    <p class="note">Animated wallpapers keep the processor a little busier. On battery, Flow is the lightest; None turns the layer off.</p>
   </section>
 
   <section id="tab-skins" hidden>
@@ -74,6 +89,7 @@
   </section>
 </main>
 <script src="widgets.js"></script>
+<script src="wallpapers.js"></script>
 <script src="runtime.js"></script>
 <script src="panel.js"></script>
 </body>

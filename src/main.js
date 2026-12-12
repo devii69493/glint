@@ -1,5 +1,5 @@
 // Glint — live desktop widgets. Main process.
-const { app, BrowserWindow, ipcMain, Tray, Menu, screen, shell, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, screen, shell, nativeImage, dialog } = require('electron');
 const os = require('os');
 const fs = require('fs');
 const path = require('path');
@@ -28,6 +28,7 @@ function defaultConfig() {
     version: 1,
     theme: { accent: '#5ee6c8', text: 'light', style: 'card', font: 'system' },
     launchAtLogin: false,
+    wallpaper: { type: 'none', video: '', videoName: '', dim: 0.15, speed: 1 },
     widgets: [
       { id: 'w1', type: 'clock', x: 48, y: 48, scale: 1, opacity: 1, opts: { h24: false, seconds: false } },
       { id: 'w2', type: 'date', x: 48, y: 200, scale: 1, opacity: 1, opts: {} },
@@ -40,7 +41,8 @@ function defaultConfig() {
 function loadConfig() {
   try {
     const c = JSON.parse(fs.readFileSync(cfgPath(), 'utf8'));
-    if (c && Array.isArray(c.widgets) && c.theme) return c;
+    const clean = sanitizeConfig(c);
+    if (clean) return clean;
   } catch (e) { /* first run or unreadable file */ }
   return defaultConfig();
 }
@@ -276,12 +278,22 @@ const webPrefs = () => ({
 
 function createOverlay() {
   if (overlay && !overlay.isDestroyed()) { overlay.removeAllListeners('closed'); overlay.destroy(); }
-  const wa = screen.getPrimaryDisplay().workArea;
+  const disp = screen.getPrimaryDisplay();
+  const wa = disp.workArea;
+  const full = disp.bounds;
+  // With an animated wallpaper the locked overlay covers the whole screen (under the menu bar and Dock);
+  // otherwise, and while arranging, it covers just the usable desktop.
+  const wallpaperOn = !!(cfg.wallpaper && cfg.wallpaper.type !== 'none');
+  const win = wallpaperOn && !editing ? full : wa;
+  const geo = {
+    rx: wa.x - win.x, ry: wa.y - win.y, rw: wa.width, rh: wa.height,
+    wx: full.x - win.x, wy: full.y - win.y, ww: full.width, wh: full.height
+  };
   const opts = {
-    x: wa.x, y: wa.y, width: wa.width, height: wa.height,
+    x: win.x, y: win.y, width: win.width, height: win.height,
     frame: false, transparent: true, hasShadow: false, resizable: false, movable: false,
     minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true,
-    show: false, focusable: editing, roundedCorners: false,
+    show: false, focusable: editing, roundedCorners: false, enableLargerThanScreen: true,
     backgroundColor: '#00000000',
     webPreferences: webPrefs()
   };
@@ -290,7 +302,10 @@ function createOverlay() {
   overlay = new BrowserWindow(opts);
   if (!editing) overlay.setIgnoreMouseEvents(true);
   if (isMac) overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
-  overlay.loadFile(path.join(__dirname, 'overlay.html'), { query: { edit: editing ? '1' : '0', test: TEST ? '1' : '0' } });
+  if (isMac && win === full) overlay.setBounds(full);
+  const query = { edit: editing ? '1' : '0', test: TEST ? '1' : '0' };
+  for (const k of Object.keys(geo)) query[k] = String(geo[k]);
+  overlay.loadFile(path.join(__dirname, 'overlay.html'), { query });
   overlay.once('ready-to-show', () => { if (editing) overlay.show(); else overlay.showInactive(); });
   overlay.on('closed', () => { overlay = null; });
 }
@@ -347,6 +362,15 @@ function sanitizeConfig(c) {
     w.opacity = Math.min(1, Math.max(0.15, Number(w.opacity) || 1));
     if (!w.opts || typeof w.opts !== 'object') w.opts = {};
   }
+  const wp = c.wallpaper && typeof c.wallpaper === 'object' ? c.wallpaper : {};
+  c.wallpaper = {
+    type: typeof wp.type === 'string' ? wp.type.slice(0, 24) : 'none',
+    video: typeof wp.video === 'string' && wp.video.startsWith('file://') ? wp.video.slice(0, 2000) : '',
+    videoName: typeof wp.videoName === 'string' ? wp.videoName.slice(0, 200) : '',
+    dim: Math.min(0.8, Math.max(0, Number(wp.dim) || 0)),
+    speed: Math.min(3, Math.max(0.2, Number(wp.speed) || 1))
+  };
+  if (c.wallpaper.type === 'video' && !c.wallpaper.video) c.wallpaper.type = 'none';
   return c;
 }
 
@@ -356,8 +380,10 @@ function registerIpc() {
     const clean = sanitizeConfig(next);
     if (!clean) return false;
     const loginChanged = clean.launchAtLogin !== cfg.launchAtLogin;
+    const wpToggled = (clean.wallpaper.type !== 'none') !== (cfg.wallpaper.type !== 'none');
     cfg = clean;
     saveConfig();
+    if (wpToggled && !editing) createOverlay(); // window size depends on whether a wallpaper is on
     broadcast('config', cfg, e.sender);
     if (loginChanged && app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!cfg.launchAtLogin });
     return true;
@@ -369,6 +395,14 @@ function registerIpc() {
   ipcMain.handle('weather:get', (e, city) => getWeather(city));
   ipcMain.handle('screen:size', () => screen.getPrimaryDisplay().workArea);
   ipcMain.handle('panel:open', () => createPanel());
+  ipcMain.handle('wallpaper:pick', async () => {
+    const r = await dialog.showOpenDialog(panel, {
+      title: 'Choose a video wallpaper', properties: ['openFile'],
+      filters: [{ name: 'Video', extensions: ['mp4', 'm4v', 'mov', 'webm'] }]
+    });
+    if (r.canceled || !r.filePaths[0]) return null;
+    return { url: pathToFileURL(r.filePaths[0]).href, name: path.basename(r.filePaths[0]) };
+  });
 }
 
 /* ---------------- test hook (headless screenshots) ---------------- */
@@ -387,14 +421,26 @@ async function runTestInner() {
   fs.writeFileSync(path.join(out, 'stats.json'), JSON.stringify({ platform: process.platform, arch: process.arch, electron: process.versions.electron, packaged: app.isPackaged, overlayVisible: overlay.isVisible(), overlayBounds: overlay.getBounds(), skins: listSkins().map((s) => s.id), stats }, null, 2));
   fs.writeFileSync(path.join(out, 'overlay.png'), (await overlay.webContents.capturePage()).toPNG());
   fs.writeFileSync(path.join(out, 'panel-gallery.png'), (await panel.webContents.capturePage()).toPNG());
-  for (const tab of ['active', 'look', 'skins']) {
+  for (const tab of ['active', 'themes', 'wallpaper', 'skins']) {
     await panel.webContents.executeJavaScript(`document.querySelector('[data-tab="${tab}"]').click()`);
     await new Promise((r) => setTimeout(r, 500));
     fs.writeFileSync(path.join(out, 'panel-' + tab + '.png'), (await panel.webContents.capturePage()).toPNG());
   }
+  // wallpaper on (locked mode), then arrange mode with a simulated drag to show the guides
+  cfg.wallpaper = { type: 'aurora', video: '', videoName: '', dim: 0.15, speed: 1 };
+  createOverlay(); broadcast('config', cfg);
+  await new Promise((r) => setTimeout(r, 2500));
+  fs.writeFileSync(path.join(out, 'overlay-wallpaper.png'), (await overlay.webContents.capturePage()).toPNG());
+  fs.writeFileSync(path.join(out, 'overlay-bounds.json'), JSON.stringify({ overlay: overlay.getBounds(), display: screen.getPrimaryDisplay().bounds, workArea: screen.getPrimaryDisplay().workArea }));
   setEditing(true);
   await new Promise((r) => setTimeout(r, 2000));
-  await overlay.webContents.executeJavaScript(`document.querySelector('.w') && document.querySelector('.w').dispatchEvent(new MouseEvent('mousedown',{bubbles:true,clientX:60,clientY:60}));document.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}))`);
+  await overlay.webContents.executeJavaScript(`(function(){
+    const el = document.querySelectorAll('.w')[1]; if (!el) return;
+    const r = el.getBoundingClientRect(); const cx = r.left + 20, cy = r.top + 20;
+    const tx = window.innerWidth / 2 - r.width / 2 + 3, ty = r.top + 60;
+    el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: cx, clientY: cy }));
+    document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: cx + (tx - r.left), clientY: cy + (ty - r.top) }));
+  })()`);
   await new Promise((r) => setTimeout(r, 400));
   fs.writeFileSync(path.join(out, 'overlay-edit.png'), (await overlay.webContents.capturePage()).toPNG());
   quitting = true;

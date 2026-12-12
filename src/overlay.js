@@ -1,12 +1,23 @@
-// Desktop overlay: draws the widgets; in edit mode lets you drag, resize and remove them.
+// Desktop overlay: draws the wallpaper and widgets; in edit mode lets you drag, resize and remove them.
 (async function () {
   const GW = window.GlintWidgets;
+  const WP = window.GlintWallpapers;
   const RT = window.GlintRuntime;
   const params = new URLSearchParams(location.search);
+  const num = (k) => Number(params.get(k)) || 0;
   const EDIT = params.get('edit') === '1';
   const root = document.getElementById('root');
   document.body.classList.toggle('edit', EDIT);
   document.body.classList.toggle('test', params.get('test') === '1');
+
+  // Geometry from the main process: where the usable desktop (root) and the full screen (wallpaper) sit in this window.
+  const place4 = (el, x, y, w, h) => Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+  place4(root, num('rx'), num('ry'), num('rw') || window.innerWidth, num('rh') || window.innerHeight);
+  const wpRect = [num('wx'), num('wy'), num('ww') || window.innerWidth, num('wh') || window.innerHeight];
+  const wpCanvas = document.getElementById('wp');
+  const wpVideo = document.getElementById('wpv');
+  const wpDim = document.getElementById('wpdim');
+  for (const el of [wpCanvas, wpVideo, wpDim]) place4(el, ...wpRect);
 
   let cfg = await window.glint.invoke('config:get');
   let skins = await window.glint.invoke('skins:list');
@@ -16,6 +27,25 @@
   const keyOf = (w) => w.type + '|' + JSON.stringify(w.opts || {});
   const commit = () => window.glint.invoke('config:set', cfg);
 
+  /* ----- wallpaper ----- */
+  let stopWp = null; let wpKey = '';
+  function renderWallpaper() {
+    const wp = cfg.wallpaper || { type: 'none' };
+    const key = [wp.type, wp.video, wp.speed, cfg.theme.accent].join('|');
+    wpDim.style.opacity = wp.dim || 0;
+    if (key === wpKey) return;
+    wpKey = key;
+    if (stopWp) { stopWp(); stopWp = null; }
+    const isVideo = wp.type === 'video' && wp.video;
+    const isCanvas = !isVideo && wp.type !== 'none' && WP.LIST.some((x) => x.id === wp.type);
+    document.body.classList.toggle('wp-video', !!isVideo);
+    document.body.classList.toggle('wp-canvas', !!isCanvas);
+    if (isVideo) { if (wpVideo.src !== wp.video) wpVideo.src = wp.video; wpVideo.playbackRate = Math.min(2, Math.max(0.25, wp.speed || 1)); wpVideo.play().catch(() => {}); }
+    else { wpVideo.removeAttribute('src'); wpVideo.load(); }
+    if (isCanvas) stopWp = WP.start(wpCanvas, wp.type, { width: wpRect[2], height: wpRect[3], accent: cfg.theme.accent, speed: wp.speed });
+  }
+
+  /* ----- widgets ----- */
   function place(n, w) {
     n.el.style.transform = `translate(${w.x}px, ${w.y}px)`;
     n.inner.style.zoom = w.scale;
@@ -48,6 +78,7 @@
 
   function render() {
     GW.applyTheme(document.documentElement, cfg.theme);
+    renderWallpaper();
     const seen = new Set();
     for (const w of cfg.widgets) {
       const def = GW.defFor(w.type, skins);
@@ -64,8 +95,8 @@
   }
 
   window.glint.on('config', async (next) => {
-    const hadSkin = next.widgets.some((w) => w.type.startsWith('skin:') && !GW.defFor(w.type, skins));
-    if (hadSkin) skins = await window.glint.invoke('skins:list');
+    const missing = next.widgets.some((w) => w.type.startsWith('skin:') && !GW.defFor(w.type, skins));
+    if (missing) skins = await window.glint.invoke('skins:list');
     cfg = next;
     render();
   });
@@ -79,12 +110,43 @@
   if (!EDIT) return;
 
   /* ----- edit mode ----- */
-  const SNAP = 8;
+  const SNAP = 8;      // loose grid
+  const NEAR = 7;      // px within which a guide grabs the widget
   let drag = null;
+  let guides = [];
+
+  function clearGuides() { for (const g of guides) g.remove(); guides = []; }
+  function addGuide(dir, pos) {
+    const g = document.createElement('div');
+    g.className = 'guide ' + dir;
+    g.style[dir === 'v' ? 'left' : 'top'] = pos + 'px';
+    root.appendChild(g); guides.push(g);
+  }
 
   function select(id) {
     selected = id;
     for (const [wid, n] of nodes) n.el.classList.toggle('sel', wid === id);
+  }
+
+  // Alignment targets for one axis: centre of the desktop, other widgets' edges/centres, and their mirror images.
+  function targets(axis, size, others) {
+    const out = [size / 2];
+    for (const o of others) {
+      const a = axis === 'x' ? o.left : o.top; const b = axis === 'x' ? o.right : o.bottom;
+      out.push(a, (a + b) / 2, b, size - a, size - b, size - (a + b) / 2);
+    }
+    return out;
+  }
+
+  function snapAxis(pos, len, list) {
+    let best = null;
+    for (const off of [0, len / 2, len]) {
+      for (const v of list) {
+        const d = v - (pos + off);
+        if (Math.abs(d) <= NEAR && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, line: v };
+      }
+    }
+    return best;
   }
 
   root.addEventListener('mousedown', (e) => {
@@ -94,18 +156,35 @@
     const w = cfg.widgets.find((x) => x.id === el.dataset.id);
     if (!w) return;
     select(w.id);
-    drag = { w, el, dx: e.clientX - w.x, dy: e.clientY - w.y, moved: false };
+    const rr = root.getBoundingClientRect();
+    const mine = nodes.get(w.id).inner.getBoundingClientRect();
+    const others = [];
+    for (const [id, n] of nodes) {
+      if (id === w.id) continue;
+      const r = n.inner.getBoundingClientRect();
+      others.push({ left: r.left - rr.left, right: r.right - rr.left, top: r.top - rr.top, bottom: r.bottom - rr.top });
+    }
+    drag = {
+      w, el, dx: e.clientX - w.x, dy: e.clientY - w.y, moved: false, bw: mine.width, bh: mine.height,
+      tx: targets('x', rr.width, others), ty: targets('y', rr.height, others), W: rr.width, H: rr.height
+    };
     el.classList.add('drag');
     e.preventDefault();
   });
 
   document.addEventListener('mousemove', (e) => {
     if (!drag) return;
-    const r = drag.el.getBoundingClientRect();
     let x = Math.round((e.clientX - drag.dx) / SNAP) * SNAP;
     let y = Math.round((e.clientY - drag.dy) / SNAP) * SNAP;
-    x = Math.max(0, Math.min(window.innerWidth - Math.min(r.width, 80), x));
-    y = Math.max(0, Math.min(window.innerHeight - Math.min(r.height, 60), y));
+    clearGuides();
+    if (!e.altKey) { // hold Option to move freely
+      const sx = snapAxis(x, drag.bw, drag.tx);
+      const sy = snapAxis(y, drag.bh, drag.ty);
+      if (sx) { x = Math.round(x + sx.d); addGuide('v', sx.line); }
+      if (sy) { y = Math.round(y + sy.d); addGuide('h', sy.line); }
+    }
+    x = Math.max(0, Math.min(drag.W - Math.min(drag.bw, 80), x));
+    y = Math.max(0, Math.min(drag.H - Math.min(drag.bh, 60), y));
     if (x !== drag.w.x || y !== drag.w.y) drag.moved = true;
     drag.w.x = x; drag.w.y = y;
     place(nodes.get(drag.w.id), drag.w);
@@ -114,6 +193,7 @@
   document.addEventListener('mouseup', () => {
     if (!drag) return;
     drag.el.classList.remove('drag');
+    clearGuides();
     if (drag.moved) commit();
     drag = null;
   });
