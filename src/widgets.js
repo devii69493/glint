@@ -14,6 +14,15 @@
     return (n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)) + ' ' + u[i];
   }
 
+  // Disk sizes the way macOS shows them (1 GB = 1000 MB).
+  function dbytes(n) {
+    if (!n || n < 0) return '0 B';
+    const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let i = 0;
+    while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; }
+    return (n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)) + ' ' + u[i];
+  }
+
   function wmo(code) {
     if (code === 0) return ['☀️', 'Clear'];
     if (code <= 2) return ['🌤️', 'Partly cloudy'];
@@ -107,7 +116,7 @@
         setRing(el, 'cpu', s.cpu);
         setRing(el, 'mem', s.memTotal ? (s.memUsed / s.memTotal) * 100 : 0);
         setRing(el, 'disk', s.diskTotal ? (s.diskUsed / s.diskTotal) * 100 : 0);
-        $(el, '.sys-sub').textContent = bytes(s.memUsed) + ' of ' + bytes(s.memTotal) + ' memory · ' + bytes(Math.max(0, s.diskTotal - s.diskUsed)) + ' free';
+        $(el, '.sys-sub').textContent = bytes(s.memUsed) + ' of ' + bytes(s.memTotal) + ' memory · ' + dbytes(Math.max(0, s.diskTotal - s.diskUsed)) + ' disk free';
       }
     },
     cpugraph: {

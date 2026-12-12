@@ -246,6 +246,25 @@
     const pick = async () => { const f = await window.glint.invoke('wallpaper:pick'); if (f) setWallpaper({ type: 'video', video: f.url, videoName: f.name }); };
     cards.push(wpCard('video', 'Your own video', 'Loops silently behind your widgets', vs,
       wp.video && wp.type !== 'video' ? { run: () => setWallpaper({ type: 'video' }) } : { label: wp.type === 'video' ? 'Change…' : 'Choose…', run: pick }));
+    // YouTube
+    const ys = document.createElement('div'); ys.className = 'stage yt';
+    if (wp.youtube) ys.style.backgroundImage = 'url(https://i.ytimg.com/vi/' + wp.youtube + '/hqdefault.jpg)';
+    else ys.textContent = 'Paste a YouTube link below';
+    const yc = wpCard('youtube', 'YouTube video', 'Streams muted and looped. Needs internet.', ys,
+      wp.youtube && wp.type !== 'youtube' ? { run: () => setWallpaper({ type: 'youtube' }) } : { label: wp.type === 'youtube' ? 'In use' : 'Paste link', run: () => yin.focus() });
+    const row = document.createElement('div'); row.className = 'ytrow';
+    const yin = document.createElement('input'); yin.type = 'text'; yin.placeholder = 'https://www.youtube.com/watch?v=…';
+    yin.setAttribute('aria-label', 'YouTube link'); yin.value = wp.youtube ? 'https://youtu.be/' + wp.youtube : '';
+    const ygo = document.createElement('button'); ygo.textContent = 'Set';
+    const apply = () => {
+      const m = /(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([A-Za-z0-9_-]{11})/.exec(yin.value) || /^([A-Za-z0-9_-]{11})$/.exec(yin.value.trim());
+      if (!m) { yin.value = ''; yin.placeholder = 'That does not look like a YouTube link'; return; }
+      setWallpaper({ type: 'youtube', youtube: m[1] });
+    };
+    ygo.addEventListener('click', apply);
+    yin.addEventListener('keydown', (e) => { if (e.key === 'Enter') apply(); });
+    row.append(yin, ygo); yc.appendChild(row);
+    cards.push(yc);
     $('#wallpapers').replaceChildren(...cards);
     $('#dim').value = wp.dim; $('#dimLabel').textContent = 'Dim · ' + Math.round(wp.dim * 100) + '%';
     $('#speed').value = wp.speed; $('#speedLabel').textContent = 'Speed · ' + Number(wp.speed).toFixed(1) + '×';

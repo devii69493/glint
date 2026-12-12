@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; style-src 'self' 'unsafe-inline'; img-src 'self' file: data:; media-src file:; frame-src file:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; style-src 'self' 'unsafe-inline'; img-src 'self' file: data:; media-src file:; frame-src file: https://www.youtube-nocookie.com">
 <title>Glint Desktop</title>
 <link rel="stylesheet" href="style.css">
 <style>
@@ -10,11 +10,13 @@
   body.test { background: linear-gradient(135deg, #1d2b4a, #5a3a6e 55%, #c96f5a); }
 
   /* animated wallpaper layer */
-  #wp, #wpv, #wpdim { position: absolute; display: none; pointer-events: none; }
+  #wp, #wpv, #wpdim, #wpyt { position: absolute; display: none; pointer-events: none; }
+  #wpyt { border: 0; background: #000; }
+  #wpclip { position: absolute; overflow: hidden; pointer-events: none; }
   #wp { image-rendering: auto; }
   #wpv { object-fit: cover; background: #000; }
   #wpdim { background: #000; }
-  body.wp-canvas #wp, body.wp-video #wpv, body.wp-canvas #wpdim, body.wp-video #wpdim { display: block; }
+  body.wp-canvas #wp, body.wp-video #wpv, body.wp-yt #wpyt, body.wp-canvas #wpdim, body.wp-video #wpdim, body.wp-yt #wpdim { display: block; }
 
   #root { position: absolute; }
   #shade { display: none; position: absolute; inset: 0; background: rgba(8, 10, 14, .38); }
@@ -64,6 +66,7 @@
 <body>
 <canvas id="wp"></canvas>
 <video id="wpv" autoplay loop muted playsinline></video>
+<div id="wpclip"><iframe id="wpyt" allow="autoplay; encrypted-media" tabindex="-1" title="Wallpaper video"></iframe></div>
 <div id="wpdim"></div>
 <div id="shade"></div>
 <div id="root"></div>

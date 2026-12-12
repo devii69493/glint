@@ -28,7 +28,7 @@ jobs:
           for A in arm64 x64; do
             npx electron-packager . Glint --platform=darwin --arch=$A --out=out \
               --icon=assets/icon.icns --app-bundle-id=com.devrajrana.glint \
-              --app-category-type=public.app-category.utilities --app-version=0.2.0 \
+              --app-category-type=public.app-category.utilities --app-version=0.3.0 \
               --no-asar --overwrite --ignore='^/(out|dist|stage|shots|packaging|\.github)'
           done
 
@@ -48,14 +48,14 @@ jobs:
             cp -R "out/Glint-darwin-$A/Glint.app" stage/
             ln -s /Applications stage/Applications
             cp "packaging/READ ME FIRST.txt" stage/
-            hdiutil create -volname Glint -srcfolder stage -ov -format UDZO "dist/Glint-0.2.0-$N.dmg"
+            hdiutil create -volname Glint -srcfolder stage -ov -format UDZO "dist/Glint-0.3.0-$N.dmg"
           done
           ls -lh dist
 
       - name: Install from the disk image
         run: |
           N=$([ "$(uname -m)" = arm64 ] && echo AppleSilicon || echo Intel)
-          hdiutil attach "dist/Glint-0.2.0-$N.dmg" -nobrowse -mountpoint /Volumes/GlintTest
+          hdiutil attach "dist/Glint-0.3.0-$N.dmg" -nobrowse -mountpoint /Volumes/GlintTest
           ls -la /Volumes/GlintTest
           rm -rf /Applications/Glint.app
           cp -R /Volumes/GlintTest/Glint.app /Applications/
@@ -84,7 +84,7 @@ jobs:
           mkdir -p "$HOME/Library/Application Support/Glint"
           cp packaging/test-config.json "$HOME/Library/Application Support/Glint/config.json"
           open -a /Applications/Glint.app
-          sleep 14
+          sleep 25
           pgrep -lf "Glint.app/Contents/MacOS/Glint" | tee shots/process.txt
           screencapture -x shots/desktop-with-glint.png || echo "screencapture failed" > shots/screencapture-failed.txt
           ls -la "$HOME/Library/Application Support/Glint" | tee shots/userdata.txt || true

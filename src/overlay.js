@@ -17,7 +17,14 @@
   const wpCanvas = document.getElementById('wp');
   const wpVideo = document.getElementById('wpv');
   const wpDim = document.getElementById('wpdim');
-  for (const el of [wpCanvas, wpVideo, wpDim]) place4(el, ...wpRect);
+  const wpYt = document.getElementById('wpyt');
+  for (const el of [wpCanvas, wpVideo, wpDim, document.getElementById('wpclip')]) place4(el, ...wpRect);
+  // YouTube player: sized to cover the screen at 16:9, with extra height so the player's title bar and logo fall off-screen.
+  (function () {
+    const W = wpRect[2]; const H = wpRect[3]; const PAD = 140;
+    const cw = Math.max(W, H * 16 / 9); const ch = cw * 9 / 16;
+    place4(wpYt, (W - cw) / 2, (H - ch) / 2 - PAD, cw, ch + PAD * 2);
+  })();
 
   let cfg = await window.glint.invoke('config:get');
   let skins = await window.glint.invoke('skins:list');
@@ -31,13 +38,18 @@
   let stopWp = null; let wpKey = '';
   function renderWallpaper() {
     const wp = cfg.wallpaper || { type: 'none' };
-    const key = [wp.type, wp.video, wp.speed, cfg.theme.accent].join('|');
+    const key = [wp.type, wp.video, wp.youtube, wp.speed, cfg.theme.accent].join('|');
     wpDim.style.opacity = wp.dim || 0;
     if (key === wpKey) return;
     wpKey = key;
     if (stopWp) { stopWp(); stopWp = null; }
     const isVideo = wp.type === 'video' && wp.video;
-    const isCanvas = !isVideo && wp.type !== 'none' && WP.LIST.some((x) => x.id === wp.type);
+    const isYt = wp.type === 'youtube' && /^[A-Za-z0-9_-]{11}$/.test(wp.youtube || '');
+    const isCanvas = !isVideo && !isYt && wp.type !== 'none' && WP.LIST.some((x) => x.id === wp.type);
+    document.body.classList.toggle('wp-yt', isYt);
+    const ytSrc = isYt ? 'https://www.youtube-nocookie.com/embed/' + wp.youtube + '?autoplay=1&mute=1&loop=1&playlist=' + wp.youtube +
+      '&controls=0&playsinline=1&rel=0&iv_load_policy=3&disablekb=1&fs=0' : 'about:blank';
+    if (wpYt.dataset.src !== ytSrc) { wpYt.dataset.src = ytSrc; wpYt.src = ytSrc; }
     document.body.classList.toggle('wp-video', !!isVideo);
     document.body.classList.toggle('wp-canvas', !!isCanvas);
     if (isVideo) { if (wpVideo.src !== wp.video) wpVideo.src = wp.video; wpVideo.playbackRate = Math.min(2, Math.max(0.25, wp.speed || 1)); wpVideo.play().catch(() => {}); }

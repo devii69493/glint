@@ -1,5 +1,5 @@
 // Glint — live desktop widgets. Main process.
-const { app, BrowserWindow, ipcMain, Tray, Menu, screen, shell, nativeImage, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, screen, shell, nativeImage, dialog, session } = require('electron');
 const os = require('os');
 const fs = require('fs');
 const path = require('path');
@@ -64,6 +64,18 @@ function broadcast(channel, payload, except) {
   }
 }
 
+// One-time settings shipped beside the app (preset.json), applied once per preset id.
+function applyPreset() {
+  try {
+    const p = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'preset.json'), 'utf8'));
+    if (!p || !p.id || cfg.appliedPreset === p.id) return;
+    if (p.wallpaper) cfg.wallpaper = Object.assign({}, cfg.wallpaper, p.wallpaper);
+    cfg.appliedPreset = String(p.id).slice(0, 60);
+    cfg = sanitizeConfig(cfg) || cfg;
+    saveConfig();
+  } catch (e) { /* no preset */ }
+}
+
 /* ---------------- skins ---------------- */
 
 function installSampleSkins() {
@@ -107,7 +119,7 @@ function listSkins() {
 
 const stats = {
   cpu: 0, cores: [], memUsed: 0, memTotal: os.totalmem(),
-  diskUsed: 0, diskTotal: 0, battery: null, netDown: 0, netUp: 0,
+  diskUsed: 0, diskTotal: 0, diskSource: '', battery: null, netDown: 0, netUp: 0,
   uptime: 0, host: os.hostname().replace(/\.local$/, ''), nowPlaying: null
 };
 
@@ -147,13 +159,22 @@ async function sampleMem() {
   stats.memUsed = os.totalmem() - os.freemem();
 }
 
-function sampleDisk() {
+// "Available" the way macOS reports it (includes space the system can free on demand).
+const DISK_JXA = "ObjC.import('Foundation'); var k='NSURLVolumeAvailableCapacityForImportantUsageKey'; " +
+  "var d=$.NSURL.fileURLWithPath('/').resourceValuesForKeysError($.NSArray.arrayWithObject(k), null); " +
+  "String(ObjC.unwrap(d.objectForKey(k)))";
+
+async function sampleDisk() {
   const target = isMac && fs.existsSync('/System/Volumes/Data') ? '/System/Volumes/Data' : '/';
-  fs.statfs(target, (err, s) => {
-    if (err) return;
-    stats.diskTotal = s.blocks * s.bsize;
-    stats.diskUsed = (s.blocks - s.bavail) * s.bsize;
-  });
+  let s;
+  try { s = await fs.promises.statfs(target); } catch (e) { return; }
+  const total = s.blocks * s.bsize;
+  let avail = s.bavail * s.bsize; let source = 'statfs';
+  if (isMac) {
+    const n = Number((await run('osascript', ['-l', 'JavaScript', '-e', DISK_JXA])).trim());
+    if (Number.isFinite(n) && n > 0 && n <= total) { avail = n; source = 'macos'; }
+  }
+  stats.diskTotal = total; stats.diskUsed = total - avail; stats.diskSource = source;
 }
 
 async function sampleBattery() {
@@ -370,7 +391,9 @@ function sanitizeConfig(c) {
     dim: Math.min(0.8, Math.max(0, Number(wp.dim) || 0)),
     speed: Math.min(3, Math.max(0.2, Number(wp.speed) || 1))
   };
+  c.wallpaper.youtube = typeof wp.youtube === 'string' && /^[A-Za-z0-9_-]{11}$/.test(wp.youtube) ? wp.youtube : '';
   if (c.wallpaper.type === 'video' && !c.wallpaper.video) c.wallpaper.type = 'none';
+  if (c.wallpaper.type === 'youtube' && !c.wallpaper.youtube) c.wallpaper.type = 'none';
   return c;
 }
 
@@ -449,12 +472,24 @@ async function runTestInner() {
 
 /* ---------------- lifecycle ---------------- */
 
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', createPanel);
   app.whenReady().then(() => {
     cfg = loadConfig();
+    applyPreset();
+    // YouTube's embedded player refuses requests with no Referer (a file:// page sends none), so identify the app.
+    session.defaultSession.webRequest.onBeforeSendHeaders(
+      { urls: ['https://www.youtube-nocookie.com/*', 'https://www.youtube.com/*'] },
+      (d, cb) => {
+        const h = d.requestHeaders;
+        if (!h.Referer && !h.referer) h.Referer = 'https://com.devrajrana.glint/';
+        cb({ requestHeaders: h });
+      }
+    );
     installSampleSkins();
     registerIpc();
     createOverlay();
