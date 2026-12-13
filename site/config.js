@@ -3,5 +3,5 @@ window.GLINT = {
   downloadArm: '',   // Apple Silicon .dmg link (GitHub Releases)
   downloadIntel: '', // Intel .dmg link
   checkout: '',      // Dodo Payments checkout link for Glint Pro
-  email: ''          // support email shown on every page
+  email: 'devgaragekhana@gmail.com' // support email shown on every page
 };
