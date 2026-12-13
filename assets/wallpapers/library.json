@@ -5,5 +5,54 @@
     "desc": "A dragon over a storm-wrapped temple",
     "file": "black-dragon.mp4",
     "poster": "black-dragon.jpg"
+  },
+  {
+    "id": "stone-sentinel",
+    "name": "Stone Sentinel",
+    "desc": "A kneeling giant guards a storm-lit citadel",
+    "file": "stone-sentinel.mp4",
+    "poster": "stone-sentinel.jpg"
+  },
+  {
+    "id": "bone-dunes",
+    "name": "Bone Dunes",
+    "desc": "A dragon's skeleton beneath the aurora",
+    "file": "bone-dunes.mp4",
+    "poster": "bone-dunes.jpg"
+  },
+  {
+    "id": "drowned-cathedral",
+    "name": "Drowned Cathedral",
+    "desc": "Candlelight on black water",
+    "file": "drowned-cathedral.mp4",
+    "poster": "drowned-cathedral.jpg"
+  },
+  {
+    "id": "forge-of-ash",
+    "name": "Forge of Ash",
+    "desc": "Rivers of lava through a mountain fortress",
+    "file": "forge-of-ash.mp4",
+    "poster": "forge-of-ash.jpg"
+  },
+  {
+    "id": "frost-throne",
+    "name": "Frost Throne",
+    "desc": "Snow falls in a frozen hall of kings",
+    "file": "frost-throne.mp4",
+    "poster": "frost-throne.jpg"
+  },
+  {
+    "id": "wisp-hollow",
+    "name": "Wisp Hollow",
+    "desc": "Spirit lights drift through a haunted wood",
+    "file": "wisp-hollow.mp4",
+    "poster": "wisp-hollow.jpg"
+  },
+  {
+    "id": "sky-bastion",
+    "name": "Sky Bastion",
+    "desc": "A chained fortress above a red storm",
+    "file": "sky-bastion.mp4",
+    "poster": "sky-bastion.jpg"
   }
 ]

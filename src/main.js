@@ -347,7 +347,7 @@ function createOverlay() {
     minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true,
     show: false, focusable: editing, roundedCorners: false, enableLargerThanScreen: true,
     backgroundColor: '#00000000',
-    webPreferences: Object.assign(webPrefs(), { backgroundThrottling: false })
+    webPreferences: Object.assign(webPrefs(), { backgroundThrottling: false }, process.env.GLINT_ADSHOT ? { offscreen: true } : {})
   };
   // Locked mode sits at the desktop level, under every app window.
   if (!editing && isMac) opts.type = 'desktop';
@@ -514,7 +514,7 @@ async function runTestInner() {
     }
   }
   // wallpaper on (locked mode), then arrange mode with a simulated drag to show the guides
-  cfg.wallpaper = { type: 'lib:black-dragon', video: '', videoName: '', youtube: '', dim: 0, speed: 1 };
+  cfg.wallpaper = { type: 'lib:stone-sentinel', video: '', videoName: '', youtube: '', dim: 0, speed: 1 };
   createOverlay(); broadcast('config', cfg);
   await new Promise((r) => setTimeout(r, 2500));
   fs.writeFileSync(path.join(out, 'overlay-wallpaper.png'), (await overlay.webContents.capturePage()).toPNG());
@@ -571,6 +571,16 @@ if (!app.requestSingleInstanceLock()) {
       w.webContents.on('console-message', (e, level, msg) => { if (TEST || level >= 2) console.log('[renderer]', msg); });
     }
     if (TEST) runTest();
+    if (process.env.GLINT_ADSHOT) {
+      // Marketing helper: render the widget layer alone, with transparency, for compositing into adverts.
+      setTimeout(async () => {
+        try {
+          const img = await overlay.webContents.capturePage();
+          fs.writeFileSync(process.env.GLINT_ADSHOT, img.toPNG());
+        } catch (e) { console.error(e); }
+        quitting = true; app.quit();
+      }, 7000);
+    }
   });
   app.on('before-quit', () => { quitting = true; });
   app.on('window-all-closed', () => { if (!isMac) app.quit(); });
