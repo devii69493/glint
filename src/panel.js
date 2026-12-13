@@ -243,6 +243,22 @@
     }
     const vs = document.createElement('div'); vs.className = 'stage video';
     vs.textContent = wp.videoName ? wp.videoName : 'MP4, MOV or WebM from your Mac';
+    if (wp.video) {
+      // Show the file's real resolution next to the screen's, so it is clear whether the source is sharp enough.
+      const probe = document.createElement('video'); probe.preload = 'metadata'; probe.muted = true;
+      probe.addEventListener('loadedmetadata', () => {
+        const sw = Math.round(area.fullWidth * area.scale); const sh = Math.round(area.fullHeight * area.scale);
+        const low = probe.videoWidth < sw * 0.95;
+        vs.innerHTML = '';
+        const a = document.createElement('div'); a.textContent = wp.videoName;
+        const b = document.createElement('div'); b.textContent = 'Video: ' + probe.videoWidth + ' × ' + probe.videoHeight + ' px';
+        const c = document.createElement('div'); c.textContent = 'Screen: ' + sw + ' × ' + sh + ' px';
+        const d = document.createElement('div'); d.textContent = low ? 'Lower than your screen, so it is stretched and looks soft' : 'Matches or exceeds your screen';
+        d.style.color = low ? '#ffb86b' : '#86efac';
+        vs.append(a, b, c, d);
+      });
+      probe.src = wp.video;
+    }
     const pick = async () => { const f = await window.glint.invoke('wallpaper:pick'); if (f) setWallpaper({ type: 'video', video: f.url, videoName: f.name }); };
     cards.push(wpCard('video', 'Your own video', 'Loops silently behind your widgets', vs,
       wp.video && wp.type !== 'video' ? { run: () => setWallpaper({ type: 'video' }) } : { label: wp.type === 'video' ? 'Change…' : 'Choose…', run: pick }));

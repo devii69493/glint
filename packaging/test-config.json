@@ -9,11 +9,11 @@
   },
   "launchAtLogin": false,
   "wallpaper": {
-    "type": "youtube",
-    "youtube": "9y4UGT0GW6Y",
+    "type": "peaks",
+    "youtube": "",
     "video": "",
     "videoName": "",
-    "dim": 0.1,
+    "dim": 0,
     "speed": 1
   },
   "widgets": [

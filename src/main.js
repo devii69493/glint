@@ -297,19 +297,36 @@ const webPrefs = () => ({
   sandbox: true
 });
 
-function createOverlay() {
-  if (overlay && !overlay.isDestroyed()) { overlay.removeAllListeners('closed'); overlay.destroy(); }
+// Where the overlay window and its contents go, from the current screen layout.
+function overlayPlan() {
   const disp = screen.getPrimaryDisplay();
   const wa = disp.workArea;
   const full = disp.bounds;
   // With an animated wallpaper the locked overlay covers the whole screen (under the menu bar and Dock);
   // otherwise, and while arranging, it covers just the usable desktop.
   const wallpaperOn = !!(cfg.wallpaper && cfg.wallpaper.type !== 'none');
-  const win = wallpaperOn && !editing ? full : wa;
-  const geo = {
-    rx: wa.x - win.x, ry: wa.y - win.y, rw: wa.width, rh: wa.height,
-    wx: full.x - win.x, wy: full.y - win.y, ww: full.width, wh: full.height
+  const isFull = wallpaperOn && !editing;
+  const win = isFull ? full : wa;
+  return {
+    win, isFull,
+    geo: {
+      rx: wa.x - win.x, ry: wa.y - win.y, rw: wa.width, rh: wa.height,
+      wx: full.x - win.x, wy: full.y - win.y, ww: full.width, wh: full.height
+    },
+    // Changes only when the window itself must be rebuilt (mode, screen size or scale), not when the Dock moves.
+    key: [editing, isFull, full.x, full.y, full.width, full.height, disp.scaleFactor].join(',')
   };
+}
+
+let overlayKey = '';
+let staleOverlays = [];
+
+function createOverlay() {
+  // Keep the old window on screen until the new one has drawn, so the desktop never flashes through.
+  if (overlay && !overlay.isDestroyed()) { overlay.removeAllListeners('closed'); staleOverlays.push(overlay); }
+  const plan = overlayPlan();
+  overlayKey = plan.key;
+  const win = plan.win;
   const opts = {
     x: win.x, y: win.y, width: win.width, height: win.height,
     frame: false, transparent: true, hasShadow: false, resizable: false, movable: false,
@@ -320,15 +337,37 @@ function createOverlay() {
   };
   // Locked mode sits at the desktop level, under every app window.
   if (!editing && isMac) opts.type = 'desktop';
-  overlay = new BrowserWindow(opts);
-  if (!editing) overlay.setIgnoreMouseEvents(true);
-  if (isMac) overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
-  if (isMac && win === full) overlay.setBounds(full);
+  const w = new BrowserWindow(opts);
+  overlay = w;
+  w.glintLocked = !editing;
+  if (!editing) w.setIgnoreMouseEvents(true);
+  if (isMac) w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
+  if (isMac && plan.isFull) w.setBounds(win);
   const query = { edit: editing ? '1' : '0', test: TEST ? '1' : '0' };
-  for (const k of Object.keys(geo)) query[k] = String(geo[k]);
-  overlay.loadFile(path.join(__dirname, 'overlay.html'), { query });
-  overlay.once('ready-to-show', () => { if (editing) overlay.show(); else overlay.showInactive(); });
-  overlay.on('closed', () => { overlay = null; });
+  for (const k of Object.keys(plan.geo)) query[k] = String(plan.geo[k]);
+  w.loadFile(path.join(__dirname, 'overlay.html'), { query });
+  w.once('ready-to-show', () => {
+    if (overlay !== w) { if (!w.isDestroyed()) w.destroy(); return; } // superseded before it was ready
+    if (editing) w.show(); else w.showInactive();
+    const old = staleOverlays; staleOverlays = [];
+    const sameKind = old.some((o) => !o.isDestroyed() && o.glintLocked === w.glintLocked);
+    setTimeout(() => { for (const o of old) if (!o.isDestroyed()) o.destroy(); }, sameKind ? 900 : 200);
+  });
+  w.on('closed', () => { if (overlay === w) overlay = null; });
+}
+
+// The Dock growing, hiding or moving changes the usable desktop; adjust in place instead of rebuilding the window.
+let metricsTimer = null;
+function onMetricsChanged() {
+  clearTimeout(metricsTimer);
+  metricsTimer = setTimeout(() => {
+    if (!overlay || overlay.isDestroyed()) { createOverlay(); return; }
+    const plan = overlayPlan();
+    if (plan.key !== overlayKey) { createOverlay(); return; }
+    const b = overlay.getBounds(); const win = plan.win;
+    if (b.x !== win.x || b.y !== win.y || b.width !== win.width || b.height !== win.height) overlay.setBounds(win);
+    overlay.webContents.send('geometry', plan.geo);
+  }, 200);
 }
 
 function createPanel() {
@@ -416,7 +455,10 @@ function registerIpc() {
   ipcMain.handle('skins:list', () => listSkins());
   ipcMain.handle('skins:open', () => { fs.mkdirSync(skinsDir(), { recursive: true }); return shell.openPath(skinsDir()); });
   ipcMain.handle('weather:get', (e, city) => getWeather(city));
-  ipcMain.handle('screen:size', () => screen.getPrimaryDisplay().workArea);
+  ipcMain.handle('screen:size', () => {
+    const d = screen.getPrimaryDisplay();
+    return Object.assign({}, d.workArea, { fullWidth: d.bounds.width, fullHeight: d.bounds.height, scale: d.scaleFactor });
+  });
   ipcMain.handle('panel:open', () => createPanel());
   ipcMain.handle('wallpaper:pick', async () => {
     const r = await dialog.showOpenDialog(panel, {
@@ -448,6 +490,13 @@ async function runTestInner() {
     await panel.webContents.executeJavaScript(`document.querySelector('[data-tab="${tab}"]').click()`);
     await new Promise((r) => setTimeout(r, 500));
     fs.writeFileSync(path.join(out, 'panel-' + tab + '.png'), (await panel.webContents.capturePage()).toPNG());
+    if (tab === 'wallpaper') {
+      for (const [n, y] of [['2', 520], ['3', 1040]]) {
+        await panel.webContents.executeJavaScript(`document.querySelector('main').scrollTop = ${y}`);
+        await new Promise((r) => setTimeout(r, 1500));
+        fs.writeFileSync(path.join(out, 'panel-wallpaper' + n + '.png'), (await panel.webContents.capturePage()).toPNG());
+      }
+    }
   }
   // wallpaper on (locked mode), then arrange mode with a simulated drag to show the guides
   cfg.wallpaper = { type: 'aurora', video: '', videoName: '', dim: 0.15, speed: 1 };
@@ -501,7 +550,7 @@ if (!app.requestSingleInstanceLock()) {
     buildTray();
     statsLoop();
     setInterval(statsLoop, 1000);
-    screen.on('display-metrics-changed', () => createOverlay());
+    screen.on('display-metrics-changed', onMetricsChanged);
     app.on('activate', createPanel);
     for (const w of [overlay, panel]) {
       w.webContents.on('console-message', (e, level, msg) => { if (TEST || level >= 2) console.log('[renderer]', msg); });

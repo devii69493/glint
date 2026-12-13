@@ -90,7 +90,7 @@ textarea { resize: vertical; min-height: 58px; }
 .wcard .stage { height: 150px; padding: 0; }
 .wcard .stage canvas { width: 100%; height: 100%; display: block; }
 .wcard .stage.none { background: repeating-conic-gradient(#1c2028 0% 25%, #171a20 0% 50%) 50% / 28px 28px; color: var(--mute); font-size: 13px; }
-.wcard .stage.video { background: #0c0e12; color: var(--mute); font-size: 13px; text-align: center; padding: 0 16px; }
+.wcard .stage.video { background: #0c0e12; color: var(--mute); font-size: 13px; text-align: center; padding: 0 16px; flex-direction: column; gap: 4px; }
 .wcard.on { box-shadow: 0 0 0 2px var(--ui-accent); border-color: transparent; }
 .card button.on { background: var(--ui-accent); color: #0b0d10; }
 .wcard .stage.yt { background: #0c0e12 center / cover no-repeat; color: var(--mute); font-size: 13px; text-align: center; padding: 0 16px; }

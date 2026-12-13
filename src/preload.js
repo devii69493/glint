@@ -1,7 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 const INVOKE = ['config:get', 'config:set', 'edit:get', 'edit:set', 'skins:list', 'skins:open', 'weather:get', 'screen:size', 'panel:open', 'wallpaper:pick'];
-const LISTEN = ['stats', 'config', 'edit'];
+const LISTEN = ['stats', 'config', 'edit', 'geometry'];
 
 contextBridge.exposeInMainWorld('glint', {
   invoke: (channel, ...args) => {

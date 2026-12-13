@@ -12,19 +12,24 @@
 
   // Geometry from the main process: where the usable desktop (root) and the full screen (wallpaper) sit in this window.
   const place4 = (el, x, y, w, h) => Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
-  place4(root, num('rx'), num('ry'), num('rw') || window.innerWidth, num('rh') || window.innerHeight);
-  const wpRect = [num('wx'), num('wy'), num('ww') || window.innerWidth, num('wh') || window.innerHeight];
   const wpCanvas = document.getElementById('wp');
   const wpVideo = document.getElementById('wpv');
   const wpDim = document.getElementById('wpdim');
   const wpYt = document.getElementById('wpyt');
-  for (const el of [wpCanvas, wpVideo, wpDim, document.getElementById('wpclip')]) place4(el, ...wpRect);
-  // YouTube player: sized to cover the screen at 16:9, with extra height so the player's title bar and logo fall off-screen.
-  (function () {
+  const wpRect = [0, 0, window.innerWidth, window.innerHeight];
+  function applyGeo(g) {
+    place4(root, g.rx || 0, g.ry || 0, g.rw || window.innerWidth, g.rh || window.innerHeight);
+    const sized = wpRect[2] !== g.ww || wpRect[3] !== g.wh;
+    wpRect[0] = g.wx || 0; wpRect[1] = g.wy || 0; wpRect[2] = g.ww || window.innerWidth; wpRect[3] = g.wh || window.innerHeight;
+    for (const el of [wpCanvas, wpVideo, wpDim, document.getElementById('wpclip')]) place4(el, ...wpRect);
+    // YouTube player: sized to cover the screen at 16:9, with extra height so the player's title bar and logo fall off-screen.
     const W = wpRect[2]; const H = wpRect[3]; const PAD = 140;
     const cw = Math.max(W, H * 16 / 9); const ch = cw * 9 / 16;
     place4(wpYt, (W - cw) / 2, (H - ch) / 2 - PAD, cw, ch + PAD * 2);
-  })();
+    return sized;
+  }
+  applyGeo({ rx: num('rx'), ry: num('ry'), rw: num('rw'), rh: num('rh'), wx: num('wx'), wy: num('wy'), ww: num('ww'), wh: num('wh') });
+  wpVideo.addEventListener('loadeddata', () => wpVideo.classList.add('ready'));
 
   let cfg = await window.glint.invoke('config:get');
   let skins = await window.glint.invoke('skins:list');
@@ -52,7 +57,7 @@
     if (wpYt.dataset.src !== ytSrc) { wpYt.dataset.src = ytSrc; wpYt.src = ytSrc; }
     document.body.classList.toggle('wp-video', !!isVideo);
     document.body.classList.toggle('wp-canvas', !!isCanvas);
-    if (isVideo) { if (wpVideo.src !== wp.video) wpVideo.src = wp.video; wpVideo.playbackRate = Math.min(2, Math.max(0.25, wp.speed || 1)); wpVideo.play().catch(() => {}); }
+    if (isVideo) { if (wpVideo.src !== wp.video) { wpVideo.classList.remove('ready'); wpVideo.src = wp.video; } wpVideo.playbackRate = Math.min(2, Math.max(0.25, wp.speed || 1)); wpVideo.play().catch(() => {}); }
     else { wpVideo.removeAttribute('src'); wpVideo.load(); }
     if (isCanvas) stopWp = WP.start(wpCanvas, wp.type, { width: wpRect[2], height: wpRect[3], accent: cfg.theme.accent, speed: wp.speed });
   }
@@ -120,6 +125,8 @@
     cfg = next;
     render();
   });
+
+  window.glint.on('geometry', (g) => { if (applyGeo(g)) { wpKey = ''; renderWallpaper(); } });
 
   render();
   RT.start(

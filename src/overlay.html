@@ -14,7 +14,8 @@
   #wpyt { border: 0; background: #000; }
   #wpclip { position: absolute; overflow: hidden; pointer-events: none; }
   #wp { image-rendering: auto; }
-  #wpv { object-fit: cover; background: #000; }
+  #wpv { object-fit: cover; opacity: 0; transition: opacity .3s ease; }
+  #wpv.ready { opacity: 1; }
   #wpdim { background: #000; }
   body.wp-canvas #wp, body.wp-video #wpv, body.wp-yt #wpyt, body.wp-canvas #wpdim, body.wp-video #wpdim, body.wp-yt #wpdim { display: block; }
 
