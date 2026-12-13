@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Refund policy · Glint</title>
+<meta name="claude:search" content="The refund policy page of the Glint for Mac website, a plain dark page of short headed sections about the app and the Glint Pro purchase.">
+<link rel="icon" href="media/logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#07090d;color:#eef2f6;font:16px/1.7 Inter,-apple-system,system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 20px 80px}
+a{color:#5ee6c8}.back{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:#eef2f6;font:700 20px Outfit,sans-serif}
+.back img{width:26px;height:26px}
+h1{font:700 clamp(32px,5vw,44px)/1.05 Outfit,sans-serif;margin:40px 0 6px}
+h2{font:700 21px Outfit,sans-serif;margin:32px 0 6px}p{color:#c4ccd6;margin:0}
+.upd{color:#9aa4b2;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="index.html"><img src="media/logo.png" alt="">Glint</a>
+<h1>Refund policy</h1>
+<p class="upd">Last updated 13 December 2026</p>
+<h2>Our promise</h2>
+<p>If Glint Pro doesn't work properly on your Mac and we can't fix it, we'll refund you. Email us within 7 days of purchase with your order email and a short description of the problem.</p>
+<h2>How refunds work</h2>
+<p>Refunds are issued through Dodo Payments to your original payment method. Once a refund is processed, the licence key is switched off and the Pro features lock again.</p>
+<h2>Try before you buy</h2>
+<p>The free version of Glint includes widgets, themes and a live wallpaper, so you can check that Glint runs well on your Mac before buying Pro.</p>
+<h2>Contact</h2>
+<p>Refund requests: <span class="js-email">see the support email on our home page</span>.</p>
+</main>
+<script src="config.js"></script>
+<script>
+{
+  const e = (window.GLINT || {}).email;
+  if (e) document.querySelectorAll('.js-email').forEach((s) => { s.textContent = ''; const a = document.createElement('a'); a.href = 'mailto:' + e; a.textContent = e; s.append(a); });
+}
+</script>
+</body>
+</html>

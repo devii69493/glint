@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy · Glint</title>
+<meta name="claude:search" content="The privacy policy page of the Glint for Mac website, a plain dark page of short headed sections about the app and the Glint Pro purchase.">
+<link rel="icon" href="media/logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#07090d;color:#eef2f6;font:16px/1.7 Inter,-apple-system,system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 20px 80px}
+a{color:#5ee6c8}.back{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:#eef2f6;font:700 20px Outfit,sans-serif}
+.back img{width:26px;height:26px}
+h1{font:700 clamp(32px,5vw,44px)/1.05 Outfit,sans-serif;margin:40px 0 6px}
+h2{font:700 21px Outfit,sans-serif;margin:32px 0 6px}p{color:#c4ccd6;margin:0}
+.upd{color:#9aa4b2;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="index.html"><img src="media/logo.png" alt="">Glint</a>
+<h1>Privacy policy</h1>
+<p class="upd">Last updated 13 December 2026</p>
+<h2>Short version</h2>
+<p>Glint does not track you, show ads, or sell data. Your widgets, wallpapers and settings stay on your Mac.</p>
+<h2>What stays on your Mac</h2>
+<p>Your layout, theme, wallpaper choice and any videos you pick are stored only on your Mac. System readings shown in widgets (CPU, memory, disk, battery, network, now playing) are read locally and never sent anywhere.</p>
+<h2>What leaves your Mac</h2>
+<p>The weather widget sends the city you type to Open-Meteo to fetch the forecast. YouTube wallpapers load the video from YouTube. When you activate Glint Pro, your licence key and your Mac's name are sent to Dodo Payments to register the activation, and Glint checks the licence with Dodo Payments about once a day.</p>
+<h2>Purchases</h2>
+<p>When you buy Glint Pro, Dodo Payments collects your name, email and payment details to process the payment and email your licence key. Their privacy policy applies to that information. We receive your email and order details so we can support you.</p>
+<h2>This website</h2>
+<p>This site does not use cookies or analytics.</p>
+<h2>Contact</h2>
+<p>Privacy questions or data requests: <span class="js-email">see the support email on our home page</span>.</p>
+</main>
+<script src="config.js"></script>
+<script>
+{
+  const e = (window.GLINT || {}).email;
+  if (e) document.querySelectorAll('.js-email').forEach((s) => { s.textContent = ''; const a = document.createElement('a'); a.href = 'mailto:' + e; a.textContent = e; s.append(a); });
+}
+</script>
+</body>
+</html>

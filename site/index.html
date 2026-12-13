@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glint for Mac</title>
+<meta name="claude:search" content="Landing page for Glint, a Mac app that adds live 4K video wallpapers and desktop widgets. Visitors watch the wallpapers play, compare the free and Pro tiers, and download the app or buy Pro. Dark, cinematic product site with a full-bleed video hero, a wallpaper gallery and a pricing section.">
+<meta name="description" content="Glint adds cinematic live 4K wallpapers and desktop widgets to your Mac. Free to try. Pro is a one-time ₹499.">
+<meta property="og:title" content="Glint for Mac: your desktop, alive">
+<meta property="og:description" content="Live 4K wallpapers and desktop widgets for macOS. Free to try, Pro ₹499 one-time.">
+<meta property="og:image" content="media/hero.jpg">
+<link rel="icon" href="media/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07090d;--panel:#11151c;--line:#ffffff1a;--ink:#eef2f6;--mute:#9aa4b2;--mint:#5ee6c8;--gold:linear-gradient(90deg,#ffd166,#ff8a5c)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,-apple-system,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.05;margin:0}
+h2{font-size:clamp(32px,4.4vw,48px);font-weight:700;letter-spacing:-.01em}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 22px;border-radius:12px;font-weight:600;text-decoration:none;border:0;cursor:pointer;font:600 16px Inter,sans-serif}
+.btn:focus-visible,a:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+.btn.mint{background:var(--mint);color:#06110e}.btn.gold{background:var(--gold);color:#1a1206}.btn.ghost{background:#ffffff14;color:var(--ink)}
+.btn[aria-disabled=true]{opacity:.6;cursor:default}
+.lead{color:var(--mute);font-size:17px;max-width:62ch}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<style>
+nav.top{position:fixed;inset:0 0 auto 0;z-index:20;background:#07090dcc;backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+nav.top .wrap{display:flex;align-items:center;gap:22px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font:700 21px Outfit,sans-serif;text-decoration:none}
+.brand img{width:28px;height:28px}
+nav.top .links{display:flex;gap:22px;margin-left:auto}
+nav.top .links a{text-decoration:none;color:var(--mute);font-weight:500}
+nav.top .links a:hover{color:var(--ink)}
+nav.top .btn{min-height:40px;padding:0 16px;font-size:14px}
+@media(max-width:720px){nav.top .links{display:none}nav.top .btn{margin-left:auto}}
+</style>
+<nav class="top" aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="media/logo.png" alt="">Glint</a>
+    <div class="links"><a href="#wallpapers">Wallpapers</a><a href="#widgets">Widgets</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></div>
+    <a class="btn mint js-download" href="#download">Download free</a>
+  </div>
+</nav>
+
+<style>
+.hero{position:relative;min-height:min(100svh,920px);display:flex;align-items:flex-end;padding:120px 0 64px;overflow:hidden}
+.hero video,.hero .shade{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:36% top}
+@media(max-width:720px){.hero video{object-position:15% top}}
+.hero .shade{background:linear-gradient(180deg,#07090d55 0%,#07090d00 30%,#07090d88 70%,#07090d 100%)}
+.hero .wrap{position:relative;width:100%}
+.hero h1{font-size:clamp(44px,7.5vw,92px);font-weight:800;letter-spacing:-.02em;max-width:11ch;text-shadow:0 4px 40px #000a}
+.hero p{font-size:clamp(17px,2vw,21px);max-width:44ch;color:#dfe6ee;margin:18px 0 28px;text-shadow:0 2px 20px #000c}
+.hero .cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.hero small{display:block;margin-top:14px;color:#c9d2dc}
+</style>
+<header class="hero" id="top">
+  <video autoplay muted loop playsinline poster="media/hero.jpg" aria-hidden="true"><source src="media/hero.mp4" type="video/mp4"></video>
+  <div class="shade"></div>
+  <div class="wrap">
+    <h1>Your Mac's desktop, alive.</h1>
+    <p>Glint puts cinematic 4K live wallpapers and beautiful widgets right on your desktop, behind every window.</p>
+    <div class="cta">
+      <a class="btn mint js-download" href="#download">Download free for Mac</a>
+      <a class="btn gold js-buy" href="#pricing">Get Pro · ₹499</a>
+    </div>
+    <small>Free to try. Pro is a one-time payment, no subscription.</small>
+  </div>
+</header>
+
+<style>
+.sec{padding:96px 0}
+.sec .head{display:grid;gap:14px;margin-bottom:36px}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px}
+.tile{position:relative;border-radius:16px;overflow:hidden;background:var(--panel);aspect-ratio:16/9;border:1px solid var(--line)}
+.tile img,.tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tile video{opacity:0;transition:opacity .4s}.tile.play video{opacity:1}
+.tile span{position:absolute;left:12px;bottom:12px;padding:6px 12px;border-radius:10px;background:#07090dcc;font:600 15px Outfit,sans-serif}
+.tile b{position:absolute;top:12px;right:12px;font:800 11px Inter;letter-spacing:.08em;padding:4px 8px;border-radius:7px;background:var(--gold);color:#1a1206}
+.tile b.free{background:var(--mint);color:#06110e}
+.tile.more{display:grid;place-items:center;text-align:center;color:var(--mute);font:600 17px Outfit,sans-serif;background:repeating-linear-gradient(135deg,#11151c 0 14px,#0d1016 14px 28px)}
+</style>
+<section class="sec" id="wallpapers">
+  <div class="wrap">
+    <div class="head">
+      <h2>Worlds that move</h2>
+      <p class="lead">Eight hand-picked cinematic wallpapers, each a seamless 4K loop of storms, lava, snow and spirit lights. Hover or tap to preview. More packs are on the way.</p>
+    </div>
+    <div class="gallery" id="gallery"></div>
+  </div>
+</section>
+
+<style>
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:48px;align-items:center}
+.split ul{list-style:none;padding:0;margin:24px 0 0;display:grid;gap:14px}
+.split li{display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:start}
+.split li::before{content:"";width:28px;height:28px;border-radius:50%;background:radial-gradient(circle,#fff 0 4px,transparent 5px),conic-gradient(var(--mint) 0 50%,#ffffff22 0)}
+.split li b{display:block;font-weight:600}
+.split li span{color:var(--mute)}
+.shot{border-radius:18px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px #000a;background:var(--panel)}
+.shot img{display:block;width:100%;height:auto}
+@media(max-width:900px){.split{grid-template-columns:1fr}}
+</style>
+<section class="sec" id="widgets" style="background:#0b0e14">
+  <div class="wrap split">
+    <div>
+      <h2>Widgets that belong on a Mac</h2>
+      <ul>
+        <li><div><b>Clocks, date and calendar</b><span>Digital or analog, 12 or 24 hour, at any size.</span></div></li>
+        <li><div><b>System at a glance</b><span>CPU, memory and disk rings, a live CPU graph, network speed and battery.</span></div></li>
+        <li><div><b>Weather and now playing</b><span>Today and a 3-day outlook, plus the track playing in Music or Spotify.</span></div></li>
+        <li><div><b>Drag, snap, done</b><span>Grid and alignment guides line everything up perfectly.</span></div></li>
+        <li><div><b>20 themes</b><span>From Glass and Neon to Paper and Terminal, or tune your own colours and corners.</span></div></li>
+      </ul>
+    </div>
+    <div class="shot"><img src="media/themes-panel.jpg" alt="Glint's Themes tab with theme cards and fine-tune controls" loading="lazy"></div>
+  </div>
+</section>
+
+<style>
+.plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-width:900px}
+.plan{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:28px;display:flex;flex-direction:column}
+.plan.pro{border:1.5px solid #ffb86b;box-shadow:0 0 60px #ff8a5c22}
+.plan h3{font-size:24px;font-weight:700}
+.plan .price{font:800 48px Outfit,sans-serif;margin:10px 0 2px}
+.plan .price small{font:500 15px Inter;color:var(--mute)}
+.plan ul{margin:18px 0 26px;padding-left:20px;color:#cfd6df;line-height:1.9;flex:1}
+.pay{color:var(--mute);font-size:14px;margin-top:12px}
+@media(max-width:720px){.plans{grid-template-columns:1fr}}
+</style>
+<section class="sec" id="pricing">
+  <div class="wrap">
+    <div class="head">
+      <h2>Free to try. Pro is yours to keep.</h2>
+      <p class="lead">Start free with widgets, themes and a live wallpaper. Upgrade once to unlock everything, forever.</p>
+    </div>
+    <div class="plans">
+      <div class="plan">
+        <h3>Free</h3>
+        <div class="price">₹0</div>
+        <ul>
+          <li>All desktop widgets</li>
+          <li>6 themes and full colour controls</li>
+          <li>Stone Sentinel live wallpaper</li>
+          <li>Custom HTML skins</li>
+        </ul>
+        <a class="btn ghost js-download" href="#download">Download free</a>
+      </div>
+      <div class="plan pro" id="download-pro">
+        <h3>Glint Pro</h3>
+        <div class="price">₹499 <small>one-time</small></div>
+        <ul>
+          <li>Every cinematic 4K live wallpaper</li>
+          <li>All new wallpaper packs as they're added</li>
+          <li>All 20 themes</li>
+          <li>Your own video or a YouTube video as wallpaper</li>
+          <li>Use on up to 3 of your Macs</li>
+        </ul>
+        <a class="btn gold js-buy" href="#pricing">Buy Glint Pro · ₹499</a>
+        <p class="pay">Pay by UPI or card. Your licence key arrives by email right after payment.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px}
+.step h3{font-size:19px;margin-bottom:8px}
+.step p{color:var(--mute);margin:0}
+.dlbtns{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px;align-items:center}
+.note{color:var(--mute);font-size:14px}
+@media(max-width:820px){.dl{grid-template-columns:1fr}}
+</style>
+<section class="sec" id="download" style="background:#0b0e14">
+  <div class="wrap">
+    <div class="head">
+      <h2>Up and running in a minute</h2>
+      <p class="lead">Glint runs on Apple Silicon and Intel Macs.</p>
+    </div>
+    <div class="dl">
+      <div class="step"><h3>Download</h3><p>Pick the version for your Mac below. Not sure? Apple menu → About This Mac: "Apple M1" or newer means Apple Silicon.</p></div>
+      <div class="step"><h3>Drag to Applications</h3><p>Open the downloaded file and drag Glint into your Applications folder.</p></div>
+      <div class="step"><h3>Make it yours</h3><p>Open Glint, add widgets from the gallery, pick a wallpaper and press Arrange to place everything.</p></div>
+    </div>
+    <div class="dlbtns">
+      <a class="btn mint" id="dlArm" href="#download">Download for Apple Silicon</a>
+      <a class="btn ghost" id="dlIntel" href="#download">Download for Intel</a>
+      <span class="note" id="dlNote"></span>
+    </div>
+  </div>
+</section>
+
+<style>
+.faq{max-width:820px;display:grid;gap:10px}
+.faq details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 20px}
+.faq summary{cursor:pointer;font-weight:600;padding:14px 0;list-style:none;display:flex;justify-content:space-between;gap:16px}
+.faq summary::after{content:"+";color:var(--mint);font-size:22px;line-height:1}
+.faq details[open] summary::after{content:"–"}
+.faq p{margin:0 0 16px;color:var(--mute)}
+</style>
+<section class="sec" id="faq">
+  <div class="wrap">
+    <div class="head"><h2>Questions</h2></div>
+    <div class="faq">
+      <details><summary>Is Pro a subscription?</summary><p>No. You pay ₹499 once and keep Pro, including future wallpaper packs.</p></details>
+      <details><summary>How many Macs can I use it on?</summary><p>One licence works on up to 3 of your Macs. You can move it by deactivating it on one Mac from the Pro tab.</p></details>
+      <details><summary>Do wallpapers need the internet?</summary><p>No. The cinematic wallpapers are built into the app and play offline. Only YouTube wallpapers and the weather widget need a connection.</p></details>
+      <details><summary>Will it slow down my Mac or drain the battery?</summary><p>Video wallpapers use the Mac's hardware video decoder, but any moving wallpaper uses some power. On battery you can switch to a still wallpaper in one click.</p></details>
+      <details><summary>Can I use my own video?</summary><p>Yes, with Pro. Choose any MP4, MOV or WebM file from your Mac, or paste a YouTube link.</p></details>
+      <details><summary>How do I get help?</summary><p id="faqContact">Email us and we'll get back to you.</p></details>
+    </div>
+  </div>
+</section>
+
+<style>
+footer{border-top:1px solid var(--line);padding:36px 0 48px;color:var(--mute);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center}
+footer a{color:var(--mute);text-decoration:none}footer a:hover{color:var(--ink)}
+footer .brand{color:var(--ink);font-size:18px;margin-right:auto}
+footer .brand img{width:22px;height:22px}
+</style>
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="media/logo.png" alt="">Glint</a>
+    <a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="refunds.html">Refunds</a><span id="footContact"></span>
+    <span>© 2026 Devraj Rana</span>
+  </div>
+</footer>
+
+<script src="config.js"></script>
+<script>
+{
+  const CONFIG = window.GLINT || {};
+
+  const walls = [
+    ['stone-sentinel', 'Stone Sentinel', true], ['forge-of-ash', 'Forge of Ash'], ['frost-throne', 'Frost Throne'],
+    ['drowned-cathedral', 'Drowned Cathedral'], ['bone-dunes', 'Bone Dunes'], ['wisp-hollow', 'Wisp Hollow'], ['sky-bastion', 'Sky Bastion']
+  ];
+  const g = document.getElementById('gallery');
+  g.innerHTML = walls.map(([id, name, free]) =>
+    `<div class="tile" tabindex="0" data-id="${id}"><img src="media/${id}.jpg" alt="" loading="lazy"><span>${name}</span><b class="${free ? 'free' : ''}">${free ? 'FREE' : 'PRO'}</b></div>`).join('') +
+    '<div class="tile more">More wallpaper packs<br>coming to Pro</div>';
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  g.querySelectorAll('.tile[data-id]').forEach((t) => {
+    const start = () => {
+      if (still) return;
+      let v = t.querySelector('video');
+      if (!v) { v = document.createElement('video'); v.muted = true; v.loop = true; v.playsInline = true; v.src = 'media/' + t.dataset.id + '.mp4'; t.insertBefore(v, t.querySelector('span')); }
+      v.play().then(() => t.classList.add('play')).catch(() => {});
+    };
+    const stop = () => { const v = t.querySelector('video'); if (v) v.pause(); t.classList.remove('play'); };
+    t.addEventListener('mouseenter', start); t.addEventListener('mouseleave', stop);
+    t.addEventListener('focus', start); t.addEventListener('blur', stop);
+    t.addEventListener('click', () => (t.classList.contains('play') ? stop() : start()));
+  });
+
+  const set = (el, url, soon) => {
+    if (url) { el.href = url; el.removeAttribute('aria-disabled'); }
+    else { el.setAttribute('aria-disabled', 'true'); el.title = soon; }
+  };
+  set(document.getElementById('dlArm'), CONFIG.downloadArm, 'Coming soon');
+  set(document.getElementById('dlIntel'), CONFIG.downloadIntel, 'Coming soon');
+  if (!CONFIG.downloadArm) document.getElementById('dlNote').textContent = 'Downloads open soon.';
+  document.querySelectorAll('.js-buy').forEach((a) => { if (CONFIG.checkout) a.href = CONFIG.checkout; });
+  if (!CONFIG.checkout) document.querySelectorAll('.plan.pro .js-buy').forEach((a) => { a.setAttribute('aria-disabled', 'true'); a.textContent = 'Pro opens soon'; });
+  if (CONFIG.email) {
+    const mail = (el) => { el.textContent = ''; const a = document.createElement('a'); a.href = 'mailto:' + CONFIG.email; a.textContent = CONFIG.email; el.append(a); };
+    mail(document.getElementById('footContact'));
+    const f = document.getElementById('faqContact'); f.textContent = 'Email '; const a = document.createElement('a'); a.href = 'mailto:' + CONFIG.email; a.textContent = CONFIG.email; f.append(a, " and we'll get back to you.");
+  }
+}
+</script>
+</body>
+</html>
