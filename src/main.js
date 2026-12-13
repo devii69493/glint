@@ -1,5 +1,5 @@
 // Glint — live desktop widgets. Main process.
-const { app, BrowserWindow, ipcMain, Tray, Menu, screen, shell, nativeImage, dialog, session } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, screen, shell, nativeImage, dialog, session, globalShortcut, powerMonitor, Notification } = require('electron');
 const os = require('os');
 const fs = require('fs');
 const path = require('path');
@@ -22,6 +22,10 @@ const skinsDir = () => path.join(app.getPath('userData'), 'skins');
 
 /* ---------------- config ---------------- */
 
+function defaultPrefs() {
+  return { menubar: 'none', shortcuts: true, saverBattery: true, shuffle: 0, focusWork: 25, focusBreak: 5, autoBreak: true, welcomed: false };
+}
+
 function defaultConfig() {
   const wa = screen.getPrimaryDisplay().workArea;
   const right = Math.max(40, wa.width - 380);
@@ -29,6 +33,9 @@ function defaultConfig() {
     version: 1,
     theme: { accent: '#5ee6c8', text: 'light', style: 'card', font: 'system' },
     launchAtLogin: false,
+    prefs: defaultPrefs(),
+    scenes: [],
+    hidden: false,
     wallpaper: { type: 'none', video: '', videoName: '', dim: 0.15, speed: 1 },
     widgets: [
       { id: 'w1', type: 'clock', x: 48, y: 48, scale: 1, opacity: 1, opts: { h24: false, seconds: false } },
@@ -135,8 +142,41 @@ function listLibrary() {
 const stats = {
   cpu: 0, cores: [], memUsed: 0, memTotal: os.totalmem(),
   diskUsed: 0, diskTotal: 0, diskSource: '', battery: null, netDown: 0, netUp: 0,
-  uptime: 0, host: os.hostname().replace(/\.local$/, ''), nowPlaying: null
+  uptime: 0, host: os.hostname().replace(/\.local$/, ''), nowPlaying: null,
+  procs: null, info: null, userName: '', focus: null, paused: false
 };
+
+async function sampleInfo() {
+  const chip = ((os.cpus()[0] || {}).model || 'Unknown').replace(/\(R\)|\(TM\)|CPU|@.*$/g, '').replace(/\s+/g, ' ').trim();
+  let osName = os.type() + ' ' + os.release();
+  if (isMac) {
+    const v = (await run('sw_vers', ['-productVersion'])).trim();
+    if (v) osName = 'macOS ' + v;
+    const full = (await run('id', ['-F'])).trim();
+    if (full) stats.userName = full.split(/\s+/)[0];
+  }
+  if (!stats.userName) { try { const u = os.userInfo().username; stats.userName = u.charAt(0).toUpperCase() + u.slice(1); } catch (e) { /* none */ } }
+  stats.info = { chip, os: osName };
+}
+
+// Busiest apps, grouped by name (helpers of one app stay separate so names stay recognisable).
+async function sampleProcs() {
+  if (!cfg.widgets.some((w) => w.type === 'processes')) { stats.procs = null; return; }
+  const out = await run('ps', isMac ? ['-Aceo', 'pcpu=,pmem=,comm='] : ['-Aeo', 'pcpu=,pmem=,comm=']);
+  const by = new Map();
+  for (const line of out.split('\n')) {
+    const m = /^\s*([\d.]+)\s+([\d.]+)\s+(.+?)\s*$/.exec(line);
+    if (!m) continue;
+    const name = m[3].replace(/^.*\//, '').slice(0, 40);
+    const e = by.get(name) || { name, cpu: 0, mem: 0 };
+    e.cpu += Number(m[1]) / Math.max(1, os.cpus().length); e.mem += Number(m[2]);
+    by.set(name, e);
+  }
+  const all = [...by.values()];
+  const top = new Map();
+  for (const k of ['cpu', 'mem']) for (const p of all.slice().sort((a, b) => b[k] - a[k]).slice(0, 6)) top.set(p.name, p);
+  stats.procs = [...top.values()].map((p) => ({ name: p.name, cpu: Math.round(p.cpu * 10) / 10, mem: Math.round(p.mem * 10) / 10 }));
+}
 
 let prevCpu = os.cpus();
 function sampleCpu() {
@@ -263,6 +303,11 @@ async function statsLoop() {
   stats.uptime = os.uptime();
   if (tick % 2 === 0) { sampleMem(); sampleNet(); }
   if (tick % 5 === 0) sampleNowPlaying();
+  if (tick % 3 === 0) sampleProcs();
+  focusTick();
+  stats.focus = focusPublic();
+  stats.paused = wallpaperPaused();
+  updateTrayTitle();
   if (tick % 30 === 0) { sampleBattery(); sampleDisk(); }
   tick++;
   broadcast('stats', stats);
@@ -282,13 +327,18 @@ async function getWeather(city) {
     const loc = g.results && g.results[0];
     if (!loc) return { error: 'City not found' };
     const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.latitude + '&longitude=' + loc.longitude +
-      '&current=temperature_2m,weather_code,apparent_temperature&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=auto&forecast_days=4';
+      '&current=temperature_2m,weather_code,apparent_temperature,relative_humidity_2m,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset&timezone=auto&forecast_days=4';
     const f = await (await fetch(u)).json();
     const data = {
       city: loc.name,
       temp: Math.round(f.current.temperature_2m),
       feels: Math.round(f.current.apparent_temperature),
       code: f.current.weather_code,
+      humidity: Math.round(f.current.relative_humidity_2m),
+      wind: Math.round(f.current.wind_speed_10m),
+      sunrise: f.daily.sunrise ? f.daily.sunrise[0] : '',
+      sunset: f.daily.sunset ? f.daily.sunset[0] : '',
+      utcOffset: Number(f.utc_offset_seconds) || 0,
       days: f.daily.time.slice(1, 4).map((d, i) => ({
         date: d,
         max: Math.round(f.daily.temperature_2m_max[i + 1]),
@@ -388,7 +438,7 @@ function onMetricsChanged() {
 function createPanel() {
   if (panel && !panel.isDestroyed()) { panel.show(); panel.focus(); return; }
   panel = new BrowserWindow({
-    width: 980, height: 680, minWidth: 820, minHeight: 560,
+    width: 1120, height: 740, minWidth: 900, minHeight: 600,
     title: 'Glint', backgroundColor: '#101216', show: false,
     titleBarStyle: isMac ? 'hiddenInset' : 'default',
     webPreferences: webPrefs()
@@ -409,6 +459,8 @@ function setEditing(on) {
   buildTray();
 }
 
+function openTab(tab) { createPanel(); setTimeout(() => panel && !panel.isDestroyed() && panel.webContents.send('open-tab', tab), 400); }
+
 function buildTray() {
   if (!tray) {
     const img = nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'trayTemplate.png'));
@@ -416,15 +468,160 @@ function buildTray() {
     try { tray = new Tray(img); } catch (e) { return; }
     tray.setToolTip('Glint');
   }
+  const lib = listLibrary().filter((x) => license.wallpaperAllowed('lib:' + x.id));
+  const f = focus;
+  const focusMenu = f.state === 'idle'
+    ? [{ label: 'Start Focus (' + cfg.prefs.focusWork + ' min)', accelerator: 'Control+Alt+F', click: () => focusToggle() }]
+    : [{ label: f.state === 'paused' ? 'Resume' : 'Pause', accelerator: 'Control+Alt+F', click: () => focusToggle() },
+       { label: f.state === 'break' ? 'Skip Break' : 'Finish Early', click: () => focusSkip() },
+       { label: 'Stop Timer', click: () => focusStop() }];
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Open Glint', click: createPanel },
-    { label: editing ? 'Finish Arranging' : 'Arrange Widgets', click: () => setEditing(!editing) },
+    { label: 'Open Glint', accelerator: 'Control+Alt+G', click: createPanel },
+    { label: editing ? 'Finish Arranging' : 'Arrange Widgets', accelerator: 'Control+Alt+A', click: () => setEditing(!editing) },
+    { label: cfg.hidden ? 'Show Widgets' : 'Hide Widgets', accelerator: 'Control+Alt+H', click: toggleHidden },
     { type: 'separator' },
+    { label: 'Focus Timer', submenu: focusMenu },
+    { label: 'Wallpaper', submenu: [
+      { label: 'Next Wallpaper', accelerator: 'Control+Alt+N', enabled: lib.length > 1, click: () => nextWallpaper() },
+      { type: 'separator' },
+      { label: 'None', type: 'radio', checked: cfg.wallpaper.type === 'none', click: () => setWallpaperType('none') },
+      ...lib.map((x) => ({ label: x.name, type: 'radio', checked: cfg.wallpaper.type === 'lib:' + x.id, click: () => setWallpaperType('lib:' + x.id) })),
+      { type: 'separator' },
+      { label: 'More Wallpapers…', click: () => openTab('wallpaper') }
+    ] },
+    { label: 'Scenes', submenu: [
+      ...(cfg.scenes.length ? cfg.scenes.map((sc) => ({ label: sc.name, click: () => applyScene(sc) })) : [{ label: 'No saved scenes yet', enabled: false }]),
+      { type: 'separator' },
+      { label: 'Manage Scenes…', click: () => openTab('scenes') }
+    ] },
+    { type: 'separator' },
+    { label: 'Settings…', click: () => openTab('settings') },
     { label: 'Open Skins Folder', click: () => shell.openPath(skinsDir()) },
-    ...(license.isPro() ? [] : [{ label: 'Upgrade to Glint Pro…', click: () => { createPanel(); setTimeout(() => panel && panel.webContents.send('open-tab', 'pro'), 400); } }]),
+    ...(license.isPro() ? [] : [{ label: 'Upgrade to Glint Pro…', click: () => openTab('pro') }]),
     { type: 'separator' },
-    { label: 'Quit Glint', click: () => { quitting = true; app.quit(); } }
+    { label: 'Quit Glint', accelerator: 'Command+Q', click: () => { quitting = true; app.quit(); } }
   ]));
+}
+
+/* ---------------- focus timer ---------------- */
+
+const focus = { state: 'idle', mode: 'focus', endAt: 0, left: 0, done: 0, day: '' };
+function focusPublic() {
+  return { state: focus.state, mode: focus.mode, endAt: focus.endAt, left: focus.left, done: focus.done, work: cfg.prefs.focusWork, brk: cfg.prefs.focusBreak };
+}
+function notify(title, body) {
+  try { if (Notification.isSupported()) new Notification({ title, body, silent: false }).show(); } catch (e) { /* notifications off */ }
+}
+function focusStart(mode) {
+  focus.mode = mode; focus.state = mode;
+  focus.endAt = Date.now() + (mode === 'break' ? cfg.prefs.focusBreak : cfg.prefs.focusWork) * 60000;
+  buildTray();
+}
+function focusToggle() {
+  if (focus.state === 'idle') focusStart('focus');
+  else if (focus.state === 'paused') { focus.state = focus.mode; focus.endAt = Date.now() + focus.left; buildTray(); }
+  else { focus.left = Math.max(0, focus.endAt - Date.now()); focus.state = 'paused'; buildTray(); }
+  broadcast('stats', Object.assign(stats, { focus: focusPublic() }));
+}
+function focusStop() { focus.state = 'idle'; focus.mode = 'focus'; buildTray(); }
+function focusSkip() { focus.endAt = Date.now(); focusTick(); }
+function focusTick() {
+  const today = new Date().toDateString();
+  if (focus.day !== today) { focus.day = today; focus.done = 0; }
+  if ((focus.state === 'focus' || focus.state === 'break') && Date.now() >= focus.endAt) {
+    if (focus.state === 'focus') {
+      focus.done++;
+      notify('Focus session done', cfg.prefs.autoBreak ? 'Nice work. Take a ' + cfg.prefs.focusBreak + '-minute break.' : 'Nice work. Start another when you are ready.');
+      if (cfg.prefs.autoBreak) focusStart('break'); else focusStop();
+    } else {
+      notify('Break is over', 'Ready for another focus session? Press Control-Option-F.');
+      focusStop();
+    }
+  }
+}
+
+/* ---------------- quick actions ---------------- */
+
+function commitConfig(next) {
+  cfg = enforceTier(sanitizeConfig(next), cfg) || cfg;
+  saveConfig();
+  createOverlayIfNeeded();
+  broadcast('config', cfg);
+  buildTray();
+}
+let lastWpOn = null;
+function createOverlayIfNeeded() {
+  const on = cfg.wallpaper.type !== 'none';
+  if (lastWpOn !== null && on !== lastWpOn && !editing) createOverlay();
+  lastWpOn = on;
+}
+function setWallpaperType(type) { commitConfig(Object.assign({}, cfg, { wallpaper: Object.assign({}, cfg.wallpaper, { type }) })); }
+function toggleHidden() { commitConfig(Object.assign({}, cfg, { hidden: !cfg.hidden })); }
+function applyScene(sc) {
+  commitConfig(Object.assign({}, cfg, {
+    widgets: JSON.parse(JSON.stringify(sc.widgets || [])),
+    theme: Object.assign({}, sc.theme || cfg.theme),
+    wallpaper: Object.assign({}, cfg.wallpaper, sc.wallpaper || {}, { shuffle: undefined })
+  }));
+}
+let lastShuffle = Date.now();
+function nextWallpaper() {
+  const lib = listLibrary().filter((x) => license.wallpaperAllowed('lib:' + x.id));
+  if (lib.length < 2) return;
+  const i = lib.findIndex((x) => 'lib:' + x.id === cfg.wallpaper.type);
+  lastShuffle = Date.now();
+  setWallpaperType('lib:' + lib[(i + 1) % lib.length].id);
+}
+function shuffleTick() {
+  const m = cfg.prefs.shuffle;
+  if (!m || !license.isPro() || !String(cfg.wallpaper.type).startsWith('lib:')) return;
+  if (Date.now() - lastShuffle >= m * 60000) nextWallpaper();
+}
+
+// Battery saver: stop the wallpaper while on battery (if chosen), while the screen is locked, or while asleep.
+let onBattery = false; let screenLocked = false;
+function wallpaperPaused() { return screenLocked || (onBattery && !!cfg.prefs.saverBattery); }
+let lastPaused = null;
+function pushPaused() {
+  const p = wallpaperPaused();
+  if (p === lastPaused) return;
+  lastPaused = p;
+  if (overlay && !overlay.isDestroyed()) overlay.webContents.send('runtime', { paused: p });
+}
+
+function updateTrayTitle() {
+  if (!tray || !isMac) return;
+  let t = '';
+  if (focus.state !== 'idle') {
+    const left = focus.state === 'paused' ? focus.left : Math.max(0, focus.endAt - Date.now());
+    const sec = Math.round(left / 1000);
+    t = (focus.mode === 'break' ? '☕ ' : '◉ ') + String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+  } else if (cfg.prefs.menubar === 'cpu') t = 'CPU ' + stats.cpu + '%';
+  else if (cfg.prefs.menubar === 'mem') t = 'MEM ' + Math.round(stats.memUsed / Math.max(1, stats.memTotal) * 100) + '%';
+  else if (cfg.prefs.menubar === 'net') t = '↓ ' + fmtRate(stats.netDown);
+  if (t !== tray._t) { tray._t = t; tray.setTitle(t ? ' ' + t : '', { fontType: 'monospacedDigit' }); }
+}
+function fmtRate(n) {
+  if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB/s';
+  if (n >= 1024) return Math.round(n / 1024) + ' KB/s';
+  return Math.round(n) + ' B/s';
+}
+
+const SHORTCUTS = {
+  'Control+Alt+G': () => createPanel(),
+  'Control+Alt+A': () => setEditing(!editing),
+  'Control+Alt+H': () => toggleHidden(),
+  'Control+Alt+F': () => focusToggle(),
+  'Control+Alt+N': () => nextWallpaper()
+};
+let shortcutsOn = null;
+function registerShortcuts() {
+  const want = !!cfg.prefs.shortcuts;
+  if (want === shortcutsOn) return;
+  shortcutsOn = want;
+  globalShortcut.unregisterAll();
+  if (!want) return;
+  for (const [acc, fn] of Object.entries(SHORTCUTS)) { try { globalShortcut.register(acc, fn); } catch (e) { /* taken by another app */ } }
 }
 
 /* ---------------- ipc ---------------- */
@@ -449,6 +646,28 @@ function sanitizeConfig(c) {
   c.wallpaper.youtube = typeof wp.youtube === 'string' && /^[A-Za-z0-9_-]{11}$/.test(wp.youtube) ? wp.youtube : '';
   if (c.wallpaper.type === 'video' && !c.wallpaper.video) c.wallpaper.type = 'none';
   if (c.wallpaper.type === 'youtube' && !c.wallpaper.youtube) c.wallpaper.type = 'none';
+  const pf = c.prefs && typeof c.prefs === 'object' ? c.prefs : {};
+  const d = defaultPrefs();
+  const int = (v, lo, hi, def) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def; };
+  c.prefs = {
+    menubar: ['none', 'cpu', 'mem', 'net'].includes(pf.menubar) ? pf.menubar : d.menubar,
+    shortcuts: pf.shortcuts == null ? d.shortcuts : !!pf.shortcuts,
+    saverBattery: pf.saverBattery == null ? d.saverBattery : !!pf.saverBattery,
+    shuffle: [0, 15, 30, 60, 180, 1440].includes(Number(pf.shuffle)) ? Number(pf.shuffle) : 0,
+    focusWork: int(pf.focusWork, 5, 120, 25),
+    focusBreak: int(pf.focusBreak, 1, 60, 5),
+    autoBreak: pf.autoBreak == null ? d.autoBreak : !!pf.autoBreak,
+    welcomed: !!pf.welcomed
+  };
+  c.hidden = !!c.hidden;
+  if (c.theme && typeof c.theme === 'object') c.theme.glass = !!c.theme.glass;
+  c.scenes = (Array.isArray(c.scenes) ? c.scenes : []).slice(0, 24).filter((sc) => sc && typeof sc.name === 'string' && Array.isArray(sc.widgets))
+    .map((sc) => ({
+      id: String(sc.id || Date.now()).slice(0, 40), name: sc.name.slice(0, 40),
+      widgets: sc.widgets.slice(0, 60).filter((w) => w && typeof w.id === 'string' && typeof w.type === 'string'),
+      theme: sc.theme && typeof sc.theme === 'object' ? sc.theme : null,
+      wallpaper: sc.wallpaper && typeof sc.wallpaper === 'object' ? { type: String(sc.wallpaper.type || 'none').slice(0, 48), dim: Number(sc.wallpaper.dim) || 0 } : null
+    }));
   return c;
 }
 
@@ -488,6 +707,8 @@ function registerIpc() {
     if (wpToggled && !editing) createOverlay(); // window size depends on whether a wallpaper is on
     broadcast('config', cfg, blocked ? null : e.sender); // a blocked change is sent back so the panel resyncs
     if (loginChanged && app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!cfg.launchAtLogin });
+    lastWpOn = cfg.wallpaper.type !== 'none';
+    registerShortcuts(); pushPaused(); buildTray(); updateTrayTitle();
     return true;
   });
   ipcMain.handle('edit:get', () => editing);
@@ -509,6 +730,45 @@ function registerIpc() {
     const url = license.settings.checkoutUrl || '';
     if (!/^https:\/\//.test(url)) return false;
     shell.openExternal(url);
+    return true;
+  });
+  ipcMain.handle('focus:cmd', (e, cmd) => {
+    if (cmd === 'toggle') focusToggle(); else if (cmd === 'stop') focusStop(); else if (cmd === 'skip') focusSkip();
+    stats.focus = focusPublic(); broadcast('stats', stats);
+    return stats.focus;
+  });
+  ipcMain.handle('wallpaper:next', () => { nextWallpaper(); return cfg.wallpaper.type; });
+  ipcMain.handle('app:info', () => ({ version: app.getVersion(), platform: process.platform }));
+  ipcMain.handle('image:pick', async () => {
+    const r = await dialog.showOpenDialog(panel, {
+      title: 'Choose a picture', properties: ['openFile'],
+      filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'avif'] }]
+    });
+    if (r.canceled || !r.filePaths[0]) return null;
+    return { url: pathToFileURL(r.filePaths[0]).href, name: path.basename(r.filePaths[0]) };
+  });
+  ipcMain.handle('setup:export', async () => {
+    const r = await dialog.showSaveDialog(panel, { title: 'Export Glint setup', defaultPath: 'My Glint setup.glint', filters: [{ name: 'Glint setup', extensions: ['glint'] }] });
+    if (r.canceled || !r.filePath) return false;
+    const out = { glint: 1, exported: new Date().toISOString(), widgets: cfg.widgets, theme: cfg.theme, wallpaper: cfg.wallpaper, scenes: cfg.scenes, prefs: cfg.prefs };
+    fs.writeFileSync(r.filePath, JSON.stringify(out, null, 2));
+    return path.basename(r.filePath);
+  });
+  ipcMain.handle('setup:import', async () => {
+    const r = await dialog.showOpenDialog(panel, { title: 'Import Glint setup', properties: ['openFile'], filters: [{ name: 'Glint setup', extensions: ['glint', 'json'] }] });
+    if (r.canceled || !r.filePaths[0]) return { ok: false };
+    try {
+      const data = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8'));
+      if (!data || !Array.isArray(data.widgets)) return { ok: false, error: 'That file is not a Glint setup.' };
+      commitConfig(Object.assign({}, cfg, { widgets: data.widgets, theme: data.theme || cfg.theme, wallpaper: Object.assign({}, cfg.wallpaper, data.wallpaper || {}),
+        scenes: Array.isArray(data.scenes) ? data.scenes : cfg.scenes, prefs: Object.assign({}, cfg.prefs, data.prefs || {}) }));
+      registerShortcuts();
+      return { ok: true };
+    } catch (e) { return { ok: false, error: 'Could not read that file.' }; }
+  });
+  ipcMain.handle('setup:reset', () => {
+    const d = defaultConfig();
+    commitConfig(Object.assign({}, cfg, { widgets: d.widgets, theme: d.theme, wallpaper: d.wallpaper, hidden: false }));
     return true;
   });
   ipcMain.handle('wallpaper:pick', async () => {
@@ -537,7 +797,7 @@ async function runTestInner() {
   fs.writeFileSync(path.join(out, 'stats.json'), JSON.stringify({ platform: process.platform, arch: process.arch, electron: process.versions.electron, packaged: app.isPackaged, overlayVisible: overlay.isVisible(), overlayBounds: overlay.getBounds(), skins: listSkins().map((s) => s.id), stats }, null, 2));
   fs.writeFileSync(path.join(out, 'overlay.png'), (await overlay.webContents.capturePage()).toPNG());
   fs.writeFileSync(path.join(out, 'panel-gallery.png'), (await panel.webContents.capturePage()).toPNG());
-  for (const tab of ['active', 'themes', 'wallpaper', 'skins', 'pro']) {
+  for (const tab of ['active', 'scenes', 'themes', 'wallpaper', 'focus', 'skins', 'settings', 'pro']) {
     await panel.webContents.executeJavaScript(`document.querySelector('[data-tab="${tab}"]').click()`);
     await new Promise((r) => setTimeout(r, 500));
     fs.writeFileSync(path.join(out, 'panel-' + tab + '.png'), (await panel.webContents.capturePage()).toPNG());
@@ -561,6 +821,30 @@ async function runTestInner() {
     fs.writeFileSync(path.join(out, 'pro-wallpapers.png'), (await panel.webContents.capturePage()).toPNG());
     fs.writeFileSync(path.join(out, 'license-state.json'), JSON.stringify(license.publicState(), null, 2));
   }
+  // Showcase: every new widget on the desktop at once.
+  const wa = screen.getPrimaryDisplay().workArea;
+  const show = ['flipclock', 'wordclock', 'binary', 'worldclock', 'countdown', 'progress', 'focus', 'todo', 'greeting', 'quote', 'headline', 'moon', 'sun', 'processes', 'sysinfo', 'memgraph', 'network', 'photo'];
+  let x = 24, y = 24, colW = 0;
+  cfg.widgets = show.map((type, i) => {
+    const w = { id: 'sc' + i, type, x, y, scale: 0.72, opacity: 1, opts: type === 'headline' ? { text: 'GLINT 0.8', size: 'm', accent: true } : {} };
+    y += 250; colW = 330;
+    if (y > wa.height - 200) { y = 24; x += colW; }
+    return w;
+  });
+  cfg.theme = { id: 'aurora', accent: '#7cf5c8', text: 'light', style: 'card', font: 'rounded', bg: 'rgba(20,40,60,.3)', radius: 28, glass: true };
+  focusToggle();
+  createOverlay(); broadcast('config', cfg);
+  await new Promise((r) => setTimeout(r, 5000));
+  fs.writeFileSync(path.join(out, 'overlay-showcase.png'), (await overlay.webContents.capturePage()).toPNG());
+  await panel.webContents.executeJavaScript(`document.querySelector('[data-tab="focus"]').click()`);
+  await new Promise((r) => setTimeout(r, 800));
+  fs.writeFileSync(path.join(out, 'panel-focus-running.png'), (await panel.webContents.capturePage()).toPNG());
+  const pstate = await panel.webContents.executeJavaScript(`JSON.stringify({ focusHidden: document.querySelector('#tab-focus').hidden, toggle: document.querySelector('#fToggle').textContent, mini: document.querySelector('#miniFocus').textContent, count: document.querySelector('#count').textContent })`);
+  fs.writeFileSync(path.join(out, 'panel-state.json'), pstate);
+  await panel.webContents.executeJavaScript(`document.querySelector('[data-tab="active"]').click()`);
+  await new Promise((r) => setTimeout(r, 800));
+  fs.writeFileSync(path.join(out, 'panel-active-new.png'), (await panel.webContents.capturePage()).toPNG());
+  focusStop();
   // wallpaper on (locked mode), then arrange mode with a simulated drag to show the guides
   cfg.wallpaper = { type: 'lib:stone-sentinel', video: '', videoName: '', youtube: '', dim: 0, speed: 1 };
   createOverlay(); broadcast('config', cfg);
@@ -615,8 +899,18 @@ if (!app.requestSingleInstanceLock()) {
     createOverlay();
     createPanel();
     buildTray();
+    lastWpOn = cfg.wallpaper.type !== 'none';
+    sampleInfo();
     statsLoop();
     setInterval(statsLoop, 1000);
+    setInterval(shuffleTick, 30000);
+    registerShortcuts();
+    onBattery = powerMonitor.isOnBatteryPower ? powerMonitor.isOnBatteryPower() : false;
+    powerMonitor.on('on-battery', () => { onBattery = true; pushPaused(); });
+    powerMonitor.on('on-ac', () => { onBattery = false; pushPaused(); });
+    powerMonitor.on('lock-screen', () => { screenLocked = true; pushPaused(); });
+    powerMonitor.on('unlock-screen', () => { screenLocked = false; pushPaused(); });
+    powerMonitor.on('resume', () => { screenLocked = false; pushPaused(); });
     screen.on('display-metrics-changed', onMetricsChanged);
     app.on('activate', createPanel);
     for (const w of [overlay, panel]) {
@@ -635,5 +929,6 @@ if (!app.requestSingleInstanceLock()) {
     }
   });
   app.on('before-quit', () => { quitting = true; });
+  app.on('will-quit', () => globalShortcut.unregisterAll());
   app.on('window-all-closed', () => { if (!isMac) app.quit(); });
 }

@@ -124,7 +124,7 @@
       html: () => `<div class="row"><span class="lbl">CPU</span><b class="big cpu-v">–</b></div><canvas class="spark" width="560" height="120"></canvas><div class="cores"></div>`,
       update(el, w, ctx) {
         const s = ctx.stats; if (!s) return;
-        el._hist = el._hist || [];
+        el._hist = el._hist || new Array(59).fill(s.cpu);
         el._hist.push(s.cpu); if (el._hist.length > 60) el._hist.shift();
         $(el, '.cpu-v').textContent = s.cpu + '%';
         const cv = $(el, '.spark'); const g = cv.getContext('2d'); const W = cv.width; const H = cv.height;
@@ -236,7 +236,17 @@
     { id: 'sakura', name: 'Sakura', accent: '#e85d9c', text: 'dark', style: 'card', font: 'rounded', bg: 'rgba(255,238,245,.8)', fg: '#4a2334', radius: 26 },
     { id: 'sandstone', name: 'Sandstone', accent: '#cb4b16', text: 'dark', style: 'card', font: 'system', bg: 'rgba(253,246,227,.86)', fg: '#4f6268' },
     { id: 'candy', name: 'Candy', accent: '#fb7185', text: 'dark', style: 'card', font: 'rounded', bg: 'rgba(255,255,255,.78)', radius: 30 },
-    { id: 'sky', name: 'Sky', accent: '#2563eb', text: 'dark', style: 'card', font: 'system', bg: 'rgba(232,242,255,.82)', fg: '#10233f', radius: 18 }
+    { id: 'sky', name: 'Sky', accent: '#2563eb', text: 'dark', style: 'card', font: 'system', bg: 'rgba(232,242,255,.82)', fg: '#10233f', radius: 18 },
+    { id: 'obsidian', name: 'Obsidian Glass', accent: '#e8e8ef', text: 'light', style: 'card', font: 'system', bg: 'rgba(12,12,16,.34)', radius: 24, glass: true },
+    { id: 'aurora', name: 'Aurora Glass', accent: '#7cf5c8', text: 'light', style: 'card', font: 'rounded', bg: 'rgba(20,40,60,.3)', radius: 28, glass: true },
+    { id: 'rosegold', name: 'Rosé Glass', accent: '#f6b6c8', text: 'light', style: 'card', font: 'serif', bg: 'rgba(60,24,36,.3)', radius: 22, glass: true },
+    { id: 'dragonfire', name: 'Dragonfire', accent: '#ff6a2b', text: 'light', style: 'outline', font: 'serif', bg: 'rgba(20,6,2,.45)', glow: true, radius: 6 },
+    { id: 'tokyonight', name: 'Tokyo Night', accent: '#7aa2f7', text: 'light', style: 'card', font: 'mono', bg: 'rgba(26,27,38,.82)', fg: '#c0caf5', radius: 10 },
+    { id: 'mocha', name: 'Mocha', accent: '#cba6f7', text: 'light', style: 'card', font: 'rounded', bg: 'rgba(30,30,46,.82)', fg: '#cdd6f4', radius: 18 },
+    { id: 'gruvbox', name: 'Gruvbox', accent: '#fabd2f', text: 'light', style: 'card', font: 'mono', bg: 'rgba(40,40,40,.84)', fg: '#ebdbb2', radius: 6 },
+    { id: 'synthwave', name: 'Synthwave', accent: '#f92aad', text: 'light', style: 'outline', font: 'rounded', bg: 'rgba(36,12,60,.55)', fg: '#fdf0ff', glow: true, radius: 16 },
+    { id: 'matcha', name: 'Matcha', accent: '#5a7d3a', text: 'dark', style: 'card', font: 'rounded', bg: 'rgba(236,242,224,.84)', fg: '#2b3a1f', radius: 22 },
+    { id: 'royal', name: 'Royal Gold', accent: '#e9c46a', text: 'light', style: 'outline', font: 'serif', bg: 'rgba(8,10,28,.55)', radius: 2 }
   ];
 
   function lum(hex) {
@@ -280,6 +290,7 @@
     }
     for (const k of Object.keys(v)) root.style.setProperty(k, v[k]);
     root.dataset.text = dark ? 'dark' : 'light';
+    root.dataset.glass = t.glass ? '1' : '0';
   }
 
   function defFor(type, skins) {

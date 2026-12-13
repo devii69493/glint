@@ -13,7 +13,7 @@
   // Geometry from the main process: where the usable desktop (root) and the full screen (wallpaper) sit in this window.
   const place4 = (el, x, y, w, h) => Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
   const wpCanvas = document.getElementById('wp');
-  const wpVideo = document.getElementById('wpv');
+  let wpVideo = document.getElementById('wpv');
   const wpDim = document.getElementById('wpdim');
   const wpYt = document.getElementById('wpyt');
   const wpRect = [0, 0, window.innerWidth, window.innerHeight];
@@ -21,7 +21,7 @@
     place4(root, g.rx || 0, g.ry || 0, g.rw || window.innerWidth, g.rh || window.innerHeight);
     const sized = wpRect[2] !== g.ww || wpRect[3] !== g.wh;
     wpRect[0] = g.wx || 0; wpRect[1] = g.wy || 0; wpRect[2] = g.ww || window.innerWidth; wpRect[3] = g.wh || window.innerHeight;
-    for (const el of [wpCanvas, wpVideo, wpDim, document.getElementById('wpclip')]) place4(el, ...wpRect);
+    for (const el of [wpCanvas, ...document.querySelectorAll('.wpv'), wpDim, document.getElementById('wpclip')]) place4(el, ...wpRect);
     // YouTube player: sized to cover the screen at 16:9, with extra height so the player's title bar and logo fall off-screen.
     const W = wpRect[2]; const H = wpRect[3]; const PAD = 140;
     const cw = Math.max(W, H * 16 / 9); const ch = cw * 9 / 16;
@@ -30,6 +30,23 @@
   }
   applyGeo({ rx: num('rx'), ry: num('ry'), rw: num('rw'), rh: num('rh'), wx: num('wx'), wy: num('wy'), ww: num('ww'), wh: num('wh') });
   wpVideo.addEventListener('loadeddata', () => wpVideo.classList.add('ready'));
+
+  // Swap video wallpapers with a crossfade: the new one loads on top and fades in, then the old one goes.
+  function swapVideo(src) {
+    const old = wpVideo;
+    if (!old.getAttribute('src')) { old.classList.remove('ready'); old.src = src; return old; }
+    const v = document.createElement('video');
+    v.className = 'wpv'; v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true;
+    place4(v, ...wpRect);
+    old.after(v);
+    v.addEventListener('loadeddata', () => {
+      v.classList.add('ready');
+      setTimeout(() => { if (old !== wpVideo) { old.removeAttribute('src'); old.load(); old.remove(); } }, 1300);
+    }, { once: true });
+    v.src = src;
+    wpVideo = v;
+    return v;
+  }
 
   let cfg = await window.glint.invoke('config:get');
   let skins = await window.glint.invoke('skins:list');
@@ -41,7 +58,15 @@
   const commit = () => window.glint.invoke('config:set', cfg);
 
   /* ----- wallpaper ----- */
-  let stopWp = null; let wpKey = '';
+  let stopWp = null; let wpKey = ''; let paused = false;
+  // Battery saver / locked screen: freeze the wallpaper on its current frame.
+  function setPaused(p) {
+    if (p === paused) return;
+    paused = p;
+    document.body.classList.toggle('wp-paused', p);
+    if (p) wpVideo.pause(); else if (wpVideo.getAttribute('src')) wpVideo.play().catch(() => {});
+    if (stopWp && p) { stopWp(); stopWp = null; wpKey = 'paused'; } else if (!p && wpKey === 'paused') { wpKey = ''; renderWallpaper(); }
+  }
   function renderWallpaper() {
     const wp = cfg.wallpaper || { type: 'none' };
     const key = [wp.type, wp.video, wp.youtube, wp.speed, cfg.theme.accent].join('|');
@@ -60,8 +85,14 @@
     if (wpYt.dataset.src !== ytSrc) { wpYt.dataset.src = ytSrc; wpYt.src = ytSrc; }
     document.body.classList.toggle('wp-video', !!isVideo);
     document.body.classList.toggle('wp-canvas', !!isCanvas);
-    if (isVideo) { if (wpVideo.src !== videoSrc) { wpVideo.classList.remove('ready'); wpVideo.src = videoSrc; } wpVideo.playbackRate = Math.min(2, Math.max(0.25, wp.speed || 1)); wpVideo.play().catch(() => {}); }
-    else { wpVideo.removeAttribute('src'); wpVideo.load(); }
+    if (isVideo) {
+      if (wpVideo.src !== videoSrc) swapVideo(videoSrc);
+      wpVideo.playbackRate = Math.min(2, Math.max(0.25, wp.speed || 1));
+      if (!paused) wpVideo.play().catch(() => {});
+    } else {
+      for (const v of [...document.querySelectorAll('.wpv')]) { if (v !== wpVideo) v.remove(); }
+      wpVideo.removeAttribute('src'); wpVideo.load(); wpVideo.classList.remove('ready');
+    }
     if (isCanvas) stopWp = WP.start(wpCanvas, wp.type, { width: wpRect[2], height: wpRect[3], accent: cfg.theme.accent, speed: wp.speed });
   }
 
@@ -97,7 +128,8 @@
       const tools = document.createElement('div');
       tools.className = 'tools';
       tools.innerHTML = '<button data-a="smaller" aria-label="Smaller">−</button><span></span>' +
-        '<button data-a="bigger" aria-label="Bigger">+</button><button class="del" data-a="remove" aria-label="Remove widget">✕</button>';
+        '<button data-a="bigger" aria-label="Bigger">+</button><button data-a="dup" aria-label="Duplicate widget" title="Duplicate (⌘D)">⧉</button>' +
+        '<button data-a="front" aria-label="Bring to front" title="Bring to front">⤒</button><button class="del" data-a="remove" aria-label="Remove widget">✕</button>';
       el.append(grab, tools);
     }
     root.appendChild(el);
@@ -106,6 +138,7 @@
 
   function render() {
     GW.applyTheme(document.documentElement, cfg.theme);
+    document.body.classList.toggle('hide-widgets', !!cfg.hidden && !EDIT);
     renderWallpaper();
     const seen = new Set();
     for (const w of cfg.widgets) {
@@ -133,13 +166,30 @@
 
   render();
   RT.start(
-    () => cfg.widgets.filter((w) => w.type === 'weather').map((w) => (w.opts && w.opts.city) || ''),
-    (ctx) => { for (const w of cfg.widgets) { const n = nodes.get(w.id); if (n) GW.update(n.inner, w, ctx, skins); } }
+    () => cfg.widgets.filter((w) => w.type === 'weather' || w.type === 'sun').map((w) => (w.opts && w.opts.city) || ''),
+    (ctx) => {
+      setPaused(!!(ctx.stats && ctx.stats.paused));
+      if (document.body.classList.contains('hide-widgets')) return;
+      for (const w of cfg.widgets) { const n = nodes.get(w.id); if (n) GW.update(n.inner, w, ctx, skins); }
+    }
   );
 
   if (!EDIT) return;
 
   /* ----- edit mode ----- */
+  const history = [];
+  const snap = () => { history.push(JSON.stringify(cfg.widgets)); if (history.length > 50) history.shift(); };
+  function undo() {
+    const prev = history.pop(); if (!prev) return;
+    cfg.widgets = JSON.parse(prev); selected = null; render(); commit();
+  }
+  function duplicate(w) {
+    snap();
+    const copy = JSON.parse(JSON.stringify(w));
+    copy.id = 'w' + Date.now().toString(36) + Math.floor(Math.random() * 1e3);
+    copy.x = w.x + 32; copy.y = w.y + 32;
+    cfg.widgets.push(copy); selected = copy.id; render(); commit();
+  }
   const SNAP = 8;      // loose grid
   const NEAR = 7;      // px within which a guide grabs the widget
   let drag = null;
@@ -194,6 +244,7 @@
       const r = n.inner.getBoundingClientRect();
       others.push({ left: r.left - rr.left, right: r.right - rr.left, top: r.top - rr.top, bottom: r.bottom - rr.top });
     }
+    snap();
     drag = {
       w, el, dx: e.clientX - w.x, dy: e.clientY - w.y, moved: false, bw: mine.width, bh: mine.height,
       tx: targets('x', rr.width, others), ty: targets('y', rr.height, others), W: rr.width, H: rr.height
@@ -224,7 +275,7 @@
     if (!drag) return;
     drag.el.classList.remove('drag');
     clearGuides();
-    if (drag.moved) commit();
+    if (drag.moved) commit(); else history.pop();
     drag = null;
   });
 
@@ -234,6 +285,9 @@
     const id = b.closest('.w').dataset.id;
     const w = cfg.widgets.find((x) => x.id === id);
     if (!w) return;
+    if (b.dataset.a === 'dup') { duplicate(w); return; }
+    snap();
+    if (b.dataset.a === 'front') { cfg.widgets = cfg.widgets.filter((x) => x.id !== id).concat(w); for (const n of nodes.values()) n.el.remove(); nodes.clear(); }
     if (b.dataset.a === 'remove') { cfg.widgets = cfg.widgets.filter((x) => x.id !== id); selected = null; }
     if (b.dataset.a === 'bigger') w.scale = Math.min(3, +(w.scale + 0.1).toFixed(2));
     if (b.dataset.a === 'smaller') w.scale = Math.max(0.4, +(w.scale - 0.1).toFixed(2));
@@ -243,12 +297,14 @@
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { window.glint.invoke('edit:set', false); return; }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { undo(); e.preventDefault(); return; }
     const w = cfg.widgets.find((x) => x.id === selected);
     if (!w) return;
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd') { duplicate(w); e.preventDefault(); return; }
     const step = e.shiftKey ? 40 : SNAP;
     const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-    if (move) { w.x = Math.max(0, w.x + move[0]); w.y = Math.max(0, w.y + move[1]); render(); commit(); e.preventDefault(); }
-    if (e.key === 'Backspace' || e.key === 'Delete') { cfg.widgets = cfg.widgets.filter((x) => x.id !== w.id); selected = null; render(); commit(); }
+    if (move) { snap(); w.x = Math.max(0, w.x + move[0]); w.y = Math.max(0, w.y + move[1]); render(); commit(); e.preventDefault(); }
+    if (e.key === 'Backspace' || e.key === 'Delete') { snap(); cfg.widgets = cfg.widgets.filter((x) => x.id !== w.id); selected = null; render(); commit(); }
   });
 
   document.getElementById('done').addEventListener('click', () => window.glint.invoke('edit:set', false));

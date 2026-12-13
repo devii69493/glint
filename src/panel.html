@@ -10,32 +10,68 @@
 <body>
 <header>
   <div class="brand"><span class="logo"></span>Glint</div>
-  <nav role="tablist">
-    <button role="tab" data-tab="gallery" aria-selected="true">Gallery</button>
-    <button role="tab" data-tab="active" aria-selected="false">On desktop <span id="count"></span></button>
-    <button role="tab" data-tab="themes" aria-selected="false">Themes</button>
-    <button role="tab" data-tab="wallpaper" aria-selected="false">Wallpapers</button>
-    <button role="tab" data-tab="skins" aria-selected="false">Skins</button>
-    <button role="tab" data-tab="pro" aria-selected="false" id="proTab">Pro</button>
-  </nav>
+  <div class="hfill"></div>
+  <button id="hideBtn" class="ghost sm" title="Hide or show widgets (⌃⌥H)">Hide widgets</button>
   <button id="upgrade" class="upgrade" hidden>Upgrade · ₹499</button>
   <span id="proBadge" class="probadge" hidden>PRO</span>
   <button id="arrange" class="primary">Arrange widgets</button>
 </header>
 
+<div class="shell">
+<aside>
+  <nav role="tablist" aria-orientation="vertical">
+    <button role="tab" data-tab="gallery" aria-selected="true"><i class="ic ic-grid"></i>Gallery</button>
+    <button role="tab" data-tab="active" aria-selected="false"><i class="ic ic-desk"></i>On desktop <span id="count"></span></button>
+    <button role="tab" data-tab="scenes" aria-selected="false"><i class="ic ic-scene"></i>Scenes</button>
+    <button role="tab" data-tab="themes" aria-selected="false"><i class="ic ic-theme"></i>Themes</button>
+    <button role="tab" data-tab="wallpaper" aria-selected="false"><i class="ic ic-wall"></i>Wallpapers</button>
+    <button role="tab" data-tab="focus" aria-selected="false"><i class="ic ic-focus"></i>Focus</button>
+    <button role="tab" data-tab="skins" aria-selected="false"><i class="ic ic-code"></i>Skins</button>
+    <button role="tab" data-tab="settings" aria-selected="false"><i class="ic ic-gear"></i>Settings</button>
+    <button role="tab" data-tab="pro" aria-selected="false" id="proTab"><i class="ic ic-star"></i>Pro</button>
+  </nav>
+  <div class="aside-foot">
+    <div class="mini" id="miniFocus"></div>
+    <small id="ver"></small>
+  </div>
+</aside>
+
 <main>
   <section id="tab-gallery">
-    <h1>Add a widget</h1>
-    <p class="lead">Pick one and it appears on your desktop. Use Arrange widgets to drag it into place.</p>
+    <div class="welcome" id="welcome" hidden>
+      <div>
+        <b>Welcome to Glint</b>
+        <p>Pick a starter scene for an instant makeover, or add widgets one by one below. Press <kbd>⌃⌥A</kbd> any time to arrange them.</p>
+      </div>
+      <button class="primary" id="welcomeScenes">Browse scenes</button>
+      <button class="ghost" id="welcomeClose" aria-label="Dismiss">✕</button>
+    </div>
+    <div class="titlebar">
+      <div><h1>Add a widget</h1>
+      <p class="lead">Pick one and it appears on your desktop. Use Arrange widgets to drag it into place.</p></div>
+      <input type="search" id="search" placeholder="Search widgets" aria-label="Search widgets">
+    </div>
+    <div class="chips" id="cats"></div>
     <div id="gallery" class="grid"></div>
-    <h2>Start from a layout</h2>
-    <div id="presets" class="presets"></div>
   </section>
 
   <section id="tab-active" hidden>
     <h1>On your desktop</h1>
     <p class="lead">Adjust or remove the widgets you have added.</p>
     <div id="active"></div>
+  </section>
+
+  <section id="tab-scenes" hidden>
+    <h1>Scenes</h1>
+    <p class="lead">A scene is a whole look: wallpaper, theme and widget layout, switched in one click. Your scenes also appear in the menu bar.</p>
+    <h2>Starter scenes</h2>
+    <div id="starters" class="grid scenes"></div>
+    <h2>My scenes</h2>
+    <div class="saverow">
+      <input type="text" id="sceneName" placeholder="Name this look, e.g. Work" maxlength="40" aria-label="Scene name">
+      <button class="primary" id="saveScene">Save current look</button>
+    </div>
+    <div id="myscenes"></div>
   </section>
 
   <section id="tab-themes" hidden>
@@ -54,7 +90,7 @@
         <div class="field"><label>Typeface</label><div class="seg" data-key="font">
           <button data-v="system">System</button><button data-v="rounded">Rounded</button><button data-v="mono">Mono</button><button data-v="serif">Serif</button></div></div>
         <div class="field"><label for="radius" id="radiusLabel">Corner radius</label><input type="range" id="radius" min="0" max="36" step="1"></div>
-        <div class="field"><label class="check"><input type="checkbox" id="login"> Open Glint when I log in</label></div>
+        <div class="field"><label class="check"><input type="checkbox" id="glass"> Frosted glass</label><small>Blurs the live wallpaper behind each widget.</small></div>
       </div>
       <div class="stage" id="lookStage"></div>
     </div>
@@ -67,8 +103,31 @@
     <div class="wpopts">
       <div class="field"><label id="dimLabel" for="dim">Dim</label><input type="range" id="dim" min="0" max="0.8" step="0.05"></div>
       <div class="field"><label id="speedLabel" for="speed">Speed</label><input type="range" id="speed" min="0.2" max="3" step="0.1"></div>
+      <div class="field"><label for="shuffle">Shuffle <span class="probadge" id="shufflePro" hidden>PRO</span></label>
+        <select id="shuffle"><option value="0">Off</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option><option value="180">Every 3 hours</option><option value="1440">Once a day</option></select>
+        <small>Rotates through the cinematic wallpapers with a crossfade. <kbd>⌃⌥N</kbd> skips to the next one.</small></div>
     </div>
-    <p class="note">Animated wallpapers keep the processor a little busier. On battery, Flow is the lightest; None turns the layer off.</p>
+    <p class="note">Wallpapers pause on their own while your screen is locked, and on battery if Battery saver is on in Settings.</p>
+  </section>
+
+  <section id="tab-focus" hidden>
+    <h1>Focus</h1>
+    <p class="lead">A Pomodoro timer that lives in your menu bar. Work in focused blocks, rest in short breaks.</p>
+    <div class="focusbox">
+      <div class="stage" id="focusStage"></div>
+      <div class="focusctl">
+        <div class="fbtns">
+          <button class="primary big" id="fToggle">Start focus</button>
+          <button class="ghost" id="fSkip">Skip</button>
+          <button class="ghost" id="fStop">Stop</button>
+        </div>
+        <div class="field"><label for="fWork" id="fWorkLabel">Focus length</label><input type="range" id="fWork" min="5" max="90" step="5"></div>
+        <div class="field"><label for="fBreak" id="fBreakLabel">Break length</label><input type="range" id="fBreak" min="1" max="30" step="1"></div>
+        <div class="field"><label class="check"><input type="checkbox" id="fAuto"> Start the break automatically</label></div>
+        <button class="ghost" id="fAdd">Add the Focus widget to my desktop</button>
+        <p class="note">Shortcut: <kbd>⌃⌥F</kbd> starts, pauses and resumes from anywhere. You get a notification when each session ends.</p>
+      </div>
+    </div>
   </section>
 
   <section id="tab-skins" hidden>
@@ -87,9 +146,47 @@
       <p>Glint sends live data to your skin once a second. Listen for it with
       <code>window.addEventListener('message', e =&gt; e.data.stats)</code> — it includes <code>cpu</code>, <code>cores</code>,
       <code>memUsed</code>, <code>memTotal</code>, <code>diskUsed</code>, <code>diskTotal</code>, <code>battery</code>,
-      <code>netDown</code>, <code>netUp</code> and <code>nowPlaying</code>. The sample skin shows the pattern.</p>
+      <code>netDown</code>, <code>netUp</code>, <code>nowPlaying</code> and <code>focus</code>. The sample skin shows the pattern.</p>
     </div>
   </section>
+
+  <section id="tab-settings" hidden>
+    <h1>Settings</h1>
+    <p class="lead">How Glint behaves on your Mac.</p>
+    <div class="sgrid">
+      <div class="sbox">
+        <h3>General</h3>
+        <div class="field"><label class="check"><input type="checkbox" id="login"> Open Glint when I log in</label></div>
+        <div class="field"><label for="menubar">Menu bar readout</label>
+          <select id="menubar"><option value="none">Icon only</option><option value="cpu">Processor use</option><option value="mem">Memory use</option><option value="net">Download speed</option></select>
+          <small>The Focus timer countdown shows there while it runs.</small></div>
+      </div>
+      <div class="sbox">
+        <h3>Energy</h3>
+        <div class="field"><label class="check"><input type="checkbox" id="saver"> Battery saver</label><small>Pause the live wallpaper while your Mac runs on battery. It always pauses while the screen is locked.</small></div>
+      </div>
+      <div class="sbox">
+        <h3>Keyboard shortcuts</h3>
+        <div class="field"><label class="check"><input type="checkbox" id="shortcuts"> Turn on shortcuts</label></div>
+        <dl class="keys">
+          <dt><kbd>⌃⌥G</kbd></dt><dd>Open Glint</dd>
+          <dt><kbd>⌃⌥A</kbd></dt><dd>Arrange widgets</dd>
+          <dt><kbd>⌃⌥H</kbd></dt><dd>Hide or show widgets</dd>
+          <dt><kbd>⌃⌥F</kbd></dt><dd>Start or pause Focus</dd>
+          <dt><kbd>⌃⌥N</kbd></dt><dd>Next wallpaper</dd>
+        </dl>
+        <small>While arranging: <kbd>⌘Z</kbd> undo, <kbd>⌘D</kbd> duplicate, arrows nudge (<kbd>⇧</kbd> for bigger steps).</small>
+      </div>
+      <div class="sbox">
+        <h3>Backup</h3>
+        <p class="note">Save your whole setup to a file, to keep or to share with a friend.</p>
+        <div class="btnrow"><button class="ghost" id="exportBtn">Export setup…</button><button class="ghost" id="importBtn">Import setup…</button></div>
+        <div class="btnrow"><button class="ghost danger" id="resetBtn">Reset to the starting layout</button></div>
+        <p class="msg" id="setupMsg" role="status"></p>
+      </div>
+    </div>
+  </section>
+
   <section id="tab-pro" hidden>
     <div class="prohero">
       <div class="prohead">
@@ -101,7 +198,8 @@
         <div class="procol">
           <h3>Free</h3>
           <ul>
-            <li>All desktop widgets</li>
+            <li>All 28 desktop widgets</li>
+            <li>Focus timer, scenes and shortcuts</li>
             <li>6 themes and full colour controls</li>
             <li>Stone Sentinel live wallpaper</li>
             <li>Custom HTML skins</li>
@@ -111,10 +209,11 @@
           <h3>Pro <span id="proPrice">₹499</span> <small>one-time</small></h3>
           <ul>
             <li>Every cinematic 4K live wallpaper</li>
+            <li>Wallpaper shuffle with crossfades</li>
             <li>All new wallpaper packs as they are added</li>
-            <li>All 20 themes</li>
-            <li>Your own video as a wallpaper</li>
-            <li>YouTube video wallpapers</li>
+            <li>All 30 themes, including frosted glass</li>
+            <li>Every starter scene</li>
+            <li>Your own video or a YouTube video as a wallpaper</li>
             <li>Use on up to 3 of your Macs</li>
           </ul>
         </div>
@@ -140,7 +239,9 @@
     <p class="note" id="testNote" hidden>Test mode: payments here are not real. Switch to live before selling.</p>
   </section>
 </main>
+</div>
 <script src="widgets.js"></script>
+<script src="widgets2.js"></script>
 <script src="wallpapers.js"></script>
 <script src="runtime.js"></script>
 <script src="panel.js"></script>

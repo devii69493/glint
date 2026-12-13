@@ -1,4 +1,4 @@
-GLINT 0.7 - live desktop widgets for macOS
+GLINT 0.8 - live wallpapers and desktop widgets for macOS
 
 INSTALL
 1. Drag Glint into the Applications folder.
@@ -16,7 +16,15 @@ the download quarantine flag. If it still will not open, also run:
    codesign --force --deep --sign - /Applications/Glint.app
 
 USING IT
-- Gallery: click Add on any widget.
-- Arrange widgets: drag to move, click one to resize or remove, Esc to finish.
-- Menu bar icon: open Glint, arrange, skins folder, quit.
-- Skins: any folder with an index.html. See the Skins tab.
+- Gallery: 28 widgets. Click Add on any of them.
+- Scenes: one-click makeovers (wallpaper + theme + layout). Save your own.
+- Arrange widgets: drag to move, Cmd-Z undo, Cmd-D duplicate, Esc to finish.
+- Focus: a Pomodoro timer in your menu bar.
+- Menu bar icon: wallpapers, scenes, focus timer, hide widgets, settings.
+
+SHORTCUTS
+  Control-Option-G   Open Glint
+  Control-Option-A   Arrange widgets
+  Control-Option-H   Hide or show widgets
+  Control-Option-F   Start or pause Focus
+  Control-Option-N   Next wallpaper
