@@ -1,0 +1,8 @@
+{
+  "mode": "test",
+  "productName": "Glint Pro",
+  "price": "₹499",
+  "checkoutUrl": "",
+  "freeWallpapers": ["stone-sentinel"],
+  "freeThemes": ["mint", "midnight", "sunset", "ocean", "mono", "paper"]
+}

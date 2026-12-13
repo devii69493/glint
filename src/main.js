@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 const { pathToFileURL } = require('url');
+const license = require('./license');
 
 const isMac = process.platform === 'darwin';
 const TEST = !!process.env.GLINT_TEST;
@@ -420,6 +421,7 @@ function buildTray() {
     { label: editing ? 'Finish Arranging' : 'Arrange Widgets', click: () => setEditing(!editing) },
     { type: 'separator' },
     { label: 'Open Skins Folder', click: () => shell.openPath(skinsDir()) },
+    ...(license.isPro() ? [] : [{ label: 'Upgrade to Glint Pro…', click: () => { createPanel(); setTimeout(() => panel && panel.webContents.send('open-tab', 'pro'), 400); } }]),
     { type: 'separator' },
     { label: 'Quit Glint', click: () => { quitting = true; app.quit(); } }
   ]));
@@ -450,17 +452,41 @@ function sanitizeConfig(c) {
   return c;
 }
 
+// Keep free-tier configs inside what the free tier includes (main process is the gatekeeper).
+function enforceTier(c, prev) {
+  if (!c) return c;
+  if (!license.wallpaperAllowed(c.wallpaper.type)) {
+    c.wallpaper.type = prev && license.wallpaperAllowed(prev.wallpaper.type) ? prev.wallpaper.type : 'none';
+  }
+  if (c.theme && c.theme.id && !license.themeAllowed(c.theme.id)) {
+    c.theme = prev && prev.theme && license.themeAllowed(prev.theme.id) ? prev.theme : { id: 'mint', accent: '#5ee6c8', text: 'light', style: 'card', font: 'system' };
+  }
+  return c;
+}
+
+function onLicenseChanged() {
+  if (!cfg) return;
+  const before = JSON.stringify([cfg.wallpaper.type, cfg.theme]);
+  enforceTier(cfg, null);
+  if (JSON.stringify([cfg.wallpaper.type, cfg.theme]) !== before) { saveConfig(); createOverlay(); broadcast('config', cfg); }
+  broadcast('license', license.publicState());
+  buildTray();
+}
+
 function registerIpc() {
   ipcMain.handle('config:get', () => cfg);
   ipcMain.handle('config:set', (e, next) => {
-    const clean = sanitizeConfig(next);
+    const requested = next && next.wallpaper ? next.wallpaper.type : '';
+    const requestedTheme = next && next.theme ? next.theme.id : '';
+    const clean = enforceTier(sanitizeConfig(next), cfg);
     if (!clean) return false;
+    const blocked = clean.wallpaper.type !== requested || (requestedTheme && clean.theme.id !== requestedTheme);
     const loginChanged = clean.launchAtLogin !== cfg.launchAtLogin;
     const wpToggled = (clean.wallpaper.type !== 'none') !== (cfg.wallpaper.type !== 'none');
     cfg = clean;
     saveConfig();
     if (wpToggled && !editing) createOverlay(); // window size depends on whether a wallpaper is on
-    broadcast('config', cfg, e.sender);
+    broadcast('config', cfg, blocked ? null : e.sender); // a blocked change is sent back so the panel resyncs
     if (loginChanged && app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!cfg.launchAtLogin });
     return true;
   });
@@ -475,6 +501,16 @@ function registerIpc() {
   });
   ipcMain.handle('panel:open', () => createPanel());
   ipcMain.handle('library:list', () => listLibrary());
+  ipcMain.handle('license:get', () => license.publicState());
+  ipcMain.handle('license:activate', async (e, key) => { const r = await license.activate(key); return Object.assign(r, { state: license.publicState() }); });
+  ipcMain.handle('license:refresh', () => license.validate(true));
+  ipcMain.handle('license:deactivate', () => license.deactivate());
+  ipcMain.handle('license:buy', () => {
+    const url = license.settings.checkoutUrl || '';
+    if (!/^https:\/\//.test(url)) return false;
+    shell.openExternal(url);
+    return true;
+  });
   ipcMain.handle('wallpaper:pick', async () => {
     const r = await dialog.showOpenDialog(panel, {
       title: 'Choose a video wallpaper', properties: ['openFile'],
@@ -501,7 +537,7 @@ async function runTestInner() {
   fs.writeFileSync(path.join(out, 'stats.json'), JSON.stringify({ platform: process.platform, arch: process.arch, electron: process.versions.electron, packaged: app.isPackaged, overlayVisible: overlay.isVisible(), overlayBounds: overlay.getBounds(), skins: listSkins().map((s) => s.id), stats }, null, 2));
   fs.writeFileSync(path.join(out, 'overlay.png'), (await overlay.webContents.capturePage()).toPNG());
   fs.writeFileSync(path.join(out, 'panel-gallery.png'), (await panel.webContents.capturePage()).toPNG());
-  for (const tab of ['active', 'themes', 'wallpaper', 'skins']) {
+  for (const tab of ['active', 'themes', 'wallpaper', 'skins', 'pro']) {
     await panel.webContents.executeJavaScript(`document.querySelector('[data-tab="${tab}"]').click()`);
     await new Promise((r) => setTimeout(r, 500));
     fs.writeFileSync(path.join(out, 'panel-' + tab + '.png'), (await panel.webContents.capturePage()).toPNG());
@@ -512,6 +548,18 @@ async function runTestInner() {
         fs.writeFileSync(path.join(out, 'panel-wallpaper' + n + '.png'), (await panel.webContents.capturePage()).toPNG());
       }
     }
+  }
+  if (process.env.GLINT_TEST_LICENSE_KEY) {
+    await panel.webContents.executeJavaScript(`document.querySelector('#keyInput').value = 'WRONG-KEY'; document.querySelector('#activateBtn').click();`);
+    await new Promise((r) => setTimeout(r, 1500));
+    fs.writeFileSync(path.join(out, 'pro-badkey.png'), (await panel.webContents.capturePage()).toPNG());
+    await panel.webContents.executeJavaScript(`document.querySelector('#keyInput').value = '${process.env.GLINT_TEST_LICENSE_KEY}'; document.querySelector('#activateBtn').click();`);
+    await new Promise((r) => setTimeout(r, 1500));
+    fs.writeFileSync(path.join(out, 'pro-active.png'), (await panel.webContents.capturePage()).toPNG());
+    await panel.webContents.executeJavaScript(`document.querySelector('[data-tab="wallpaper"]').click()`);
+    await new Promise((r) => setTimeout(r, 800));
+    fs.writeFileSync(path.join(out, 'pro-wallpapers.png'), (await panel.webContents.capturePage()).toPNG());
+    fs.writeFileSync(path.join(out, 'license-state.json'), JSON.stringify(license.publicState(), null, 2));
   }
   // wallpaper on (locked mode), then arrange mode with a simulated drag to show the guides
   cfg.wallpaper = { type: 'lib:stone-sentinel', video: '', videoName: '', youtube: '', dim: 0, speed: 1 };
@@ -547,8 +595,12 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', createPanel);
   app.whenReady().then(() => {
+    license.load(app.getPath('userData'), onLicenseChanged);
     cfg = loadConfig();
     applyPreset();
+    enforceTier(cfg, null);
+    license.validate(false).catch(() => {});
+    setInterval(() => license.validate(false).catch(() => {}), 6 * 60 * 60 * 1000);
     // YouTube's embedded player refuses requests with no Referer (a file:// page sends none), so identify the app.
     session.defaultSession.webRequest.onBeforeSendHeaders(
       { urls: ['https://www.youtube-nocookie.com/*', 'https://www.youtube.com/*'] },

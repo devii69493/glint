@@ -9,6 +9,13 @@
   let skins = await window.glint.invoke('skins:list');
   let editing = await window.glint.invoke('edit:get');
   const library = await window.glint.invoke('library:list');
+  let lic = await window.glint.invoke('license:get');
+  const FREE_WP = ['none', 'lib:stone-sentinel'];
+  const FREE_THEMES = ['mint', 'midnight', 'sunset', 'ocean', 'mono', 'paper'];
+  const wpLocked = (type) => !lic.pro && !FREE_WP.includes(type);
+  const themeLocked = (id) => !lic.pro && !FREE_THEMES.includes(id);
+  const lockChip = () => { const s = document.createElement('span'); s.className = 'probadge lockchip'; s.textContent = 'PRO'; return s; };
+  const goPro = () => document.querySelector('[data-tab="pro"]').click();
   const area = await window.glint.invoke('screen:size');
   const previews = []; // { inner, w }
 
@@ -206,7 +213,8 @@
       const dot = document.createElement('i'); dot.style.background = t.accent;
       name.append(dot, t.name);
       b.append(stage, name);
-      b.addEventListener('click', () => { cfg.theme = Object.assign({}, t); delete cfg.theme.name; commit(); renderLook(); });
+      if (themeLocked(t.id)) { b.classList.add('locked'); b.appendChild(lockChip()); b.setAttribute('aria-label', t.name + ' theme, Pro'); }
+      b.addEventListener('click', () => { if (themeLocked(t.id)) { goPro(); return; } cfg.theme = Object.assign({}, t); delete cfg.theme.name; commit(); renderLook(); });
       return b;
     }));
   }
@@ -217,13 +225,16 @@
   function setWallpaper(patch) { cfg.wallpaper = Object.assign({}, cfg.wallpaper, patch); commit(); renderWallpapers(); }
 
   function wpCard(id, name, desc, stageEl, action) {
+    if (wpLocked(id)) action = { label: 'Unlock', run: goPro, locked: true };
     const c = document.createElement('div'); c.className = 'card wcard';
+    if (action.locked) { c.classList.add('locked'); c.appendChild(lockChip()); }
     const on = cfg.wallpaper.type === id; c.classList.toggle('on', on);
     const meta = document.createElement('div'); meta.className = 'meta';
     meta.innerHTML = `<div><b>${GW.esc(name)}</b><small>${GW.esc(desc)}</small></div>`;
     const btn = document.createElement('button');
     btn.textContent = action.label || (on ? 'In use' : 'Use'); btn.classList.toggle('on', on && !action.label);
     btn.setAttribute('aria-label', (action.label || 'Use') + ' ' + name);
+    if (action.locked) btn.classList.add('unlock');
     btn.addEventListener('click', action.run);
     meta.appendChild(btn); c.append(stageEl, meta);
     return c;
@@ -279,7 +290,7 @@
     };
     ygo.addEventListener('click', apply);
     yin.addEventListener('keydown', (e) => { if (e.key === 'Enter') apply(); });
-    row.append(yin, ygo); yc.appendChild(row);
+    row.append(yin, ygo); if (!wpLocked('youtube')) yc.appendChild(row);
     cards.push(yc);
     $('#wallpapers').replaceChildren(...cards);
     $('#dim').value = wp.dim; $('#dimLabel').textContent = 'Dim · ' + Math.round(wp.dim * 100) + '%';
@@ -297,6 +308,40 @@
   }
   $('#openSkins').addEventListener('click', () => window.glint.invoke('skins:open'));
   $('#reloadSkins').addEventListener('click', async () => { skins = await window.glint.invoke('skins:list'); renderSkins(); });
+
+  /* ---------- pro ---------- */
+  function renderPro() {
+    $('#upgrade').hidden = lic.pro; $('#proBadge').hidden = !lic.pro;
+    $('#upgrade').textContent = 'Upgrade · ' + lic.price;
+    $('#proPrice').textContent = lic.price;
+    $('#buyBtn').textContent = 'Buy Glint Pro · ' + lic.price;
+    $('#proBuy').hidden = lic.pro; $('#proOwned').hidden = !lic.pro;
+    $('#proTitle').textContent = lic.pro ? 'You have Glint Pro' : 'Unlock everything in Glint';
+    $('#testNote').hidden = !lic.testMode;
+    $('#buyBtn').disabled = !lic.canBuy;
+    if (!lic.canBuy) $('#buyNote').textContent = 'The store link is not set up yet. If you already have a licence key, paste it below.';
+    if (lic.pro) {
+      const when = lic.activatedAt ? new Date(lic.activatedAt).toLocaleDateString() : '';
+      $('#ownedInfo').textContent = 'Key ' + lic.key + (lic.device ? ' · activated on ' + lic.device : '') + (when ? ' · ' + when : '');
+    }
+    if (lic.status === 'revoked' && !lic.pro) { $('#keyMsg').className = 'msg err'; $('#keyMsg').textContent = 'Your licence is no longer active (for example after a refund).'; }
+  }
+  $('#upgrade').addEventListener('click', goPro);
+  $('#buyBtn').addEventListener('click', () => window.glint.invoke('license:buy'));
+  async function doActivate() {
+    const btn = $('#activateBtn'); const msg = $('#keyMsg');
+    btn.disabled = true; btn.textContent = 'Checking…'; msg.className = 'msg'; msg.textContent = '';
+    const r = await window.glint.invoke('license:activate', $('#keyInput').value);
+    btn.disabled = false; btn.textContent = 'Activate';
+    if (r.ok) { lic = r.state; $('#keyInput').value = ''; msg.className = 'msg ok'; msg.textContent = 'Glint Pro is unlocked. Enjoy!'; refreshAll(); }
+    else { msg.className = 'msg err'; msg.textContent = r.error; }
+  }
+  $('#activateBtn').addEventListener('click', doActivate);
+  $('#keyInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') doActivate(); });
+  $('#deactivateBtn').addEventListener('click', async () => { lic = await window.glint.invoke('license:deactivate'); refreshAll(); });
+  function refreshAll() { renderPro(); renderThemes(); renderLook(); renderWallpapers(); }
+  window.glint.on('license', (s) => { lic = s; refreshAll(); });
+  window.glint.on('open-tab', (tab) => { const el = document.querySelector('[data-tab="' + tab + '"]'); if (el) el.click(); });
 
   /* ---------- tabs + header ---------- */
   document.querySelectorAll('nav [role="tab"]').forEach((t) => {
@@ -324,6 +369,7 @@
   renderSkins();
   renderThemes();
   renderWallpapers();
+  renderPro();
   $('#lookStage').append(makePreview('clock', {}, 300, 150), makePreview('system', {}, 300, 150));
   renderLook();
   renderActive();

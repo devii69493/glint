@@ -1,4 +1,4 @@
-GLINT 0.6 - live desktop widgets for macOS
+GLINT 0.7 - live desktop widgets for macOS
 
 INSTALL
 1. Drag Glint into the Applications folder.

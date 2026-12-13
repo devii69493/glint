@@ -16,7 +16,10 @@
     <button role="tab" data-tab="themes" aria-selected="false">Themes</button>
     <button role="tab" data-tab="wallpaper" aria-selected="false">Wallpapers</button>
     <button role="tab" data-tab="skins" aria-selected="false">Skins</button>
+    <button role="tab" data-tab="pro" aria-selected="false" id="proTab">Pro</button>
   </nav>
+  <button id="upgrade" class="upgrade" hidden>Upgrade · ₹499</button>
+  <span id="proBadge" class="probadge" hidden>PRO</span>
   <button id="arrange" class="primary">Arrange widgets</button>
 </header>
 
@@ -86,6 +89,55 @@
       <code>memUsed</code>, <code>memTotal</code>, <code>diskUsed</code>, <code>diskTotal</code>, <code>battery</code>,
       <code>netDown</code>, <code>netUp</code> and <code>nowPlaying</code>. The sample skin shows the pattern.</p>
     </div>
+  </section>
+  <section id="tab-pro" hidden>
+    <div class="prohero">
+      <div class="prohead">
+        <span class="probadge big">PRO</span>
+        <h1 id="proTitle">Unlock everything in Glint</h1>
+        <p class="lead" id="proLead">One payment, yours to keep. No subscription.</p>
+      </div>
+      <div class="procols">
+        <div class="procol">
+          <h3>Free</h3>
+          <ul>
+            <li>All desktop widgets</li>
+            <li>6 themes and full colour controls</li>
+            <li>Stone Sentinel live wallpaper</li>
+            <li>Custom HTML skins</li>
+          </ul>
+        </div>
+        <div class="procol hl">
+          <h3>Pro <span id="proPrice">₹499</span> <small>one-time</small></h3>
+          <ul>
+            <li>Every cinematic 4K live wallpaper</li>
+            <li>All new wallpaper packs as they are added</li>
+            <li>All 20 themes</li>
+            <li>Your own video as a wallpaper</li>
+            <li>YouTube video wallpapers</li>
+            <li>Use on up to 3 of your Macs</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div id="proBuy" class="probox">
+      <button id="buyBtn" class="primary big">Buy Glint Pro · ₹499</button>
+      <p class="note" id="buyNote">Pay by UPI or card. Your licence key arrives by email right after payment.</p>
+      <div class="keyrow">
+        <input type="text" id="keyInput" placeholder="Paste your licence key" aria-label="Licence key" autocomplete="off" spellcheck="false">
+        <button id="activateBtn">Activate</button>
+      </div>
+      <p class="msg" id="keyMsg" role="status"></p>
+    </div>
+
+    <div id="proOwned" class="probox" hidden>
+      <p class="owned">Glint Pro is active on this Mac. Thank you for supporting Glint.</p>
+      <p class="note" id="ownedInfo"></p>
+      <button id="deactivateBtn" class="ghost">Deactivate on this Mac</button>
+      <p class="note">Deactivating frees this Mac's slot so you can use your key on another Mac.</p>
+    </div>
+    <p class="note" id="testNote" hidden>Test mode: payments here are not real. Switch to live before selling.</p>
   </section>
 </main>
 <script src="widgets.js"></script>
