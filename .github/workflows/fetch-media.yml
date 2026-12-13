@@ -1,0 +1,42 @@
+name: Fetch media
+
+# Downloads the Higgsfield files listed in packaging/fetch.json and publishes them on the media-inbox branch.
+on:
+  push:
+    branches: [main]
+    paths: ['packaging/fetch.json']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download
+        run: |
+          mkdir inbox
+          python3 - <<'PY'
+          import json, re, subprocess, sys
+          items = json.load(open('packaging/fetch.json'))
+          for it in items:
+              name = it['name']; url = it['url']
+              if not re.fullmatch(r'[A-Za-z0-9._-]{1,80}', name):
+                  sys.exit('bad name: ' + name)
+              if not re.match(r'^https://[a-z0-9]+\.cloudfront\.net/', url):
+                  sys.exit('only Higgsfield CDN URLs are allowed: ' + url)
+              subprocess.run(['curl', '-fsSL', '--max-time', '300', '-o', 'inbox/' + name, url], check=True)
+          PY
+          ls -la inbox
+      - name: Publish to media-inbox branch
+        run: |
+          cd inbox
+          git init -q -b media-inbox
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Media for $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" media-inbox
