@@ -220,12 +220,13 @@ void main(){
   }
 
   // Full-screen wallpaper. Renders below native resolution (these images are soft by nature) and at up to 30 fps.
+  const failed = () => { const f = () => {}; f.failed = true; return f; };
   function start(canvas, id, opts) {
-    if (!SHADERS[id]) return () => {};
+    if (!SHADERS[id]) return failed();
     const gl = canvas.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power', preserveDrawingBuffer: false });
-    if (!gl) return () => {};
+    if (!gl) return failed(); // no usable GPU: the caller shows the still image instead
     let u;
-    try { u = setup(gl, id); } catch (e) { console.error(e); return () => {}; }
+    try { u = setup(gl, id); } catch (e) { console.error(e); return failed(); }
     const dpr = window.devicePixelRatio || 1;
     const W = Math.max(2, Math.round(opts.width * dpr * SHADERS[id].scale)); const H = Math.max(2, Math.round(opts.height * dpr * SHADERS[id].scale));
     canvas.width = W; canvas.height = H;
@@ -259,5 +260,6 @@ void main(){
     } catch (e) { console.error(e); return ''; }
   }
 
-  window.GlintShaders = { LIST: Object.entries(SHADERS).map(([id, s]) => ({ id, name: s.name, desc: s.desc })), start, thumb };
+  const still = (id) => '../assets/shaders/' + id + '.jpg';
+  window.GlintShaders = { still, LIST: Object.entries(SHADERS).map(([id, s]) => ({ id, name: s.name, desc: s.desc })), start, thumb, still };
 })();

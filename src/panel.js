@@ -403,7 +403,7 @@
     }
     const shaderCards = window.GlintShaders.LIST.map((s) => {
       const st = el('div', 'stage lib');
-      const img = window.GlintShaders.thumb(s.id, cfg.theme.accent);
+      const img = window.GlintShaders.still(s.id);
       if (img) st.style.backgroundImage = 'url("' + img + '")';
       return wpCard('gl:' + s.id, s.name, s.desc, st, { run: () => setWallpaper({ type: 'gl:' + s.id }) });
     });

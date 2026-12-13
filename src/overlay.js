@@ -102,6 +102,7 @@
       // A fresh canvas each time: a WebGL context cannot be reused after it is released.
       const c = document.createElement('canvas'); c.id = 'wpgl'; wpGl.replaceWith(c); wpGl = c; place4(c, ...wpRect);
       stopWp = window.GlintShaders.start(c, glId, { width: wpRect[2], height: wpRect[3], accent: cfg.theme.accent, speed: wp.speed });
+      if (stopWp.failed) { c.style.background = 'url("' + window.GlintShaders.still(glId) + '") center / cover no-repeat'; }
     }
   }
 
