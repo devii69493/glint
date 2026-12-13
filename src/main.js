@@ -137,6 +137,14 @@ function listLibrary() {
   } catch (e) { return []; }
 }
 
+// Live shader wallpapers drawn in the overlay (src/shaders.js); the main process only needs their names.
+const SHADER_LIST = [['aurora', 'Aurora'], ['nebula', 'Nebula'], ['silk', 'Silk'], ['synthwave', 'Synthwave'], ['horizon', 'Event Horizon'], ['sea', 'Moonlit Sea'], ['lava', 'Lava Lamp'], ['matrix', 'Code Rain']];
+function allWallpapers() {
+  return listLibrary().map((x) => ({ type: 'lib:' + x.id, name: x.name }))
+    .concat(SHADER_LIST.map(([id, name]) => ({ type: 'gl:' + id, name })))
+    .filter((x) => license.wallpaperAllowed(x.type));
+}
+
 /* ---------------- system stats ---------------- */
 
 const stats = {
@@ -468,7 +476,8 @@ function buildTray() {
     try { tray = new Tray(img); } catch (e) { return; }
     tray.setToolTip('Glint');
   }
-  const lib = listLibrary().filter((x) => license.wallpaperAllowed('lib:' + x.id));
+  const all = allWallpapers();
+  const lib = all.filter((x) => x.type.startsWith('lib:')); const gls = all.filter((x) => x.type.startsWith('gl:'));
   const f = focus;
   const focusMenu = f.state === 'idle'
     ? [{ label: 'Start Focus (' + cfg.prefs.focusWork + ' min)', accelerator: 'Control+Alt+F', click: () => focusToggle() }]
@@ -482,10 +491,12 @@ function buildTray() {
     { type: 'separator' },
     { label: 'Focus Timer', submenu: focusMenu },
     { label: 'Wallpaper', submenu: [
-      { label: 'Next Wallpaper', accelerator: 'Control+Alt+N', enabled: lib.length > 1, click: () => nextWallpaper() },
+      { label: 'Next Wallpaper', accelerator: 'Control+Alt+N', enabled: all.length > 1, click: () => nextWallpaper() },
       { type: 'separator' },
       { label: 'None', type: 'radio', checked: cfg.wallpaper.type === 'none', click: () => setWallpaperType('none') },
-      ...lib.map((x) => ({ label: x.name, type: 'radio', checked: cfg.wallpaper.type === 'lib:' + x.id, click: () => setWallpaperType('lib:' + x.id) })),
+      ...lib.map((x) => ({ label: x.name, type: 'radio', checked: cfg.wallpaper.type === x.type, click: () => setWallpaperType(x.type) })),
+      ...(gls.length ? [{ type: 'separator' }, { label: 'Live shaders', enabled: false }] : []),
+      ...gls.map((x) => ({ label: x.name, type: 'radio', checked: cfg.wallpaper.type === x.type, click: () => setWallpaperType(x.type) })),
       { type: 'separator' },
       { label: 'More Wallpapers…', click: () => openTab('wallpaper') }
     ] },
@@ -566,15 +577,15 @@ function applyScene(sc) {
 }
 let lastShuffle = Date.now();
 function nextWallpaper() {
-  const lib = listLibrary().filter((x) => license.wallpaperAllowed('lib:' + x.id));
-  if (lib.length < 2) return;
-  const i = lib.findIndex((x) => 'lib:' + x.id === cfg.wallpaper.type);
+  const all = allWallpapers();
+  if (all.length < 2) return;
+  const i = all.findIndex((x) => x.type === cfg.wallpaper.type);
   lastShuffle = Date.now();
-  setWallpaperType('lib:' + lib[(i + 1) % lib.length].id);
+  setWallpaperType(all[(i + 1) % all.length].type);
 }
 function shuffleTick() {
   const m = cfg.prefs.shuffle;
-  if (!m || !license.isPro() || !String(cfg.wallpaper.type).startsWith('lib:')) return;
+  if (!m || !license.isPro() || !/^(lib|gl):/.test(String(cfg.wallpaper.type))) return;
   if (Date.now() - lastShuffle >= m * 60000) nextWallpaper();
 }
 
@@ -821,12 +832,21 @@ async function runTestInner() {
     fs.writeFileSync(path.join(out, 'pro-wallpapers.png'), (await panel.webContents.capturePage()).toPNG());
     fs.writeFileSync(path.join(out, 'license-state.json'), JSON.stringify(license.publicState(), null, 2));
   }
+  // Every shader wallpaper, full screen.
+  cfg.widgets = [];
+  for (const [id] of SHADER_LIST) {
+    cfg.wallpaper = Object.assign({}, cfg.wallpaper, { type: 'gl:' + id, dim: 0 });
+    createOverlay(); broadcast('config', cfg);
+    await new Promise((r) => setTimeout(r, 3500));
+    fs.writeFileSync(path.join(out, 'shader-' + id + '.png'), (await overlay.webContents.capturePage()).toPNG());
+  }
+  cfg.wallpaper = Object.assign({}, cfg.wallpaper, { type: 'none' });
   // Showcase: every new widget on the desktop at once.
   const wa = screen.getPrimaryDisplay().workArea;
   const show = ['flipclock', 'wordclock', 'binary', 'worldclock', 'countdown', 'progress', 'focus', 'todo', 'greeting', 'quote', 'headline', 'moon', 'sun', 'processes', 'sysinfo', 'memgraph', 'network', 'photo'];
   let x = 24, y = 24, colW = 0;
   cfg.widgets = show.map((type, i) => {
-    const w = { id: 'sc' + i, type, x, y, scale: 0.72, opacity: 1, opts: type === 'headline' ? { text: 'GLINT 0.8', size: 'm', accent: true } : {} };
+    const w = { id: 'sc' + i, type, x, y, scale: 0.72, opacity: 1, opts: type === 'headline' ? { text: 'GLINT 0.9', size: 'm', accent: true } : {} };
     y += 250; colW = 330;
     if (y > wa.height - 200) { y = 24; x += colW; }
     return w;

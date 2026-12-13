@@ -54,5 +54,75 @@
     "desc": "A chained fortress above a red storm",
     "file": "sky-bastion.mp4",
     "poster": "sky-bastion.jpg"
+  },
+  {
+    "id": "neon-rain",
+    "name": "Neon Rain",
+    "desc": "Rain-soaked neon alley in future Tokyo",
+    "file": "neon-rain.mp4",
+    "poster": "neon-rain.jpg"
+  },
+  {
+    "id": "rainy-study",
+    "name": "Rainy Study",
+    "desc": "Lofi desk, chai and a sleeping cat",
+    "file": "rainy-study.mp4",
+    "poster": "rainy-study.jpg"
+  },
+  {
+    "id": "diya-stepwell",
+    "name": "Diya Stepwell",
+    "desc": "A thousand lamps in an ancient stepwell",
+    "file": "diya-stepwell.mp4",
+    "poster": "diya-stepwell.jpg"
+  },
+  {
+    "id": "aurora-cabin",
+    "name": "Aurora Cabin",
+    "desc": "Northern lights over a frozen lake",
+    "file": "aurora-cabin.mp4",
+    "poster": "aurora-cabin.jpg"
+  },
+  {
+    "id": "cloud-monastery",
+    "name": "Cloud Monastery",
+    "desc": "Prayer flags above a sea of clouds",
+    "file": "cloud-monastery.mp4",
+    "poster": "cloud-monastery.jpg"
+  },
+  {
+    "id": "sakura-shrine",
+    "name": "Sakura Shrine",
+    "desc": "Cherry blossoms drift on a still pond",
+    "file": "sakura-shrine.mp4",
+    "poster": "sakura-shrine.jpg"
+  },
+  {
+    "id": "kelp-cathedral",
+    "name": "Kelp Cathedral",
+    "desc": "A whale glides through sunlit kelp",
+    "file": "kelp-cathedral.mp4",
+    "poster": "kelp-cathedral.jpg"
+  },
+  {
+    "id": "ringworld",
+    "name": "Ringworld",
+    "desc": "A ringed giant over an alien moon",
+    "file": "ringworld.mp4",
+    "poster": "ringworld.jpg"
+  },
+  {
+    "id": "sky-islands",
+    "name": "Sky Islands",
+    "desc": "Waterfalls pour from floating isles",
+    "file": "sky-islands.mp4",
+    "poster": "sky-islands.jpg"
+  },
+  {
+    "id": "starlit-oasis",
+    "name": "Starlit Oasis",
+    "desc": "The Milky Way over a desert spring",
+    "file": "starlit-oasis.mp4",
+    "poster": "starlit-oasis.jpg"
   }
 ]

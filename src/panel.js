@@ -11,7 +11,7 @@
   const library = await window.glint.invoke('library:list');
   let lic = await window.glint.invoke('license:get');
   const info = await window.glint.invoke('app:info');
-  const FREE_WP = ['none', 'lib:stone-sentinel'];
+  const FREE_WP = ['none', 'lib:stone-sentinel', 'gl:silk', 'gl:lava', 'gl:aurora'];
   const FREE_THEMES = ['mint', 'midnight', 'sunset', 'ocean', 'mono', 'paper'];
   const NEW_TYPES = ['flipclock', 'wordclock', 'binary', 'worldclock', 'countdown', 'progress', 'focus', 'todo', 'greeting', 'quote', 'headline', 'photo', 'moon', 'sun', 'processes', 'sysinfo', 'memgraph'];
   const wpLocked = (type) => !lic.pro && !FREE_WP.includes(type);
@@ -218,6 +218,16 @@
   const STARTERS = [
     { id: 'sentinel', name: 'Sentinel', desc: 'Calm mornings, clear plans', wp: 'lib:stone-sentinel', theme: 'mint',
       make: () => [['greeting', 56, 56], ['weather', 56, 190], ['focus', R('focus'), 56], ['calendar', R('calendar'), 400]] },
+    { id: 'silk', name: 'Silk & Time', desc: 'A living accent-coloured backdrop', wp: 'gl:silk', theme: 'mono',
+      make: () => [['clock', 56, 56], ['date', 56, 230], ['quote', R('quote'), B(260)]] },
+    { id: 'lofi', name: 'Lofi Night', desc: 'Rain, music and a to-do list', wp: 'lib:rainy-study', theme: 'mocha',
+      make: () => [['nowplaying', 56, 56], ['focus', 56, 190], ['todo', R('todo'), 56], ['weather', R('weather'), 330]] },
+    { id: 'diwali', name: 'Festival of Lights', desc: 'Diyas, greetings and a countdown', wp: 'lib:diya-stepwell', theme: 'royal',
+      make: () => [['greeting', 56, 56], ['countdown', 56, 200], ['quote', R('quote'), 56], ['calendar', R('calendar'), 290]] },
+    { id: 'neon', name: 'Neon City', desc: 'Cyberpunk stats in the rain', wp: 'lib:neon-rain', theme: 'synthwave',
+      make: () => [['flipclock', 56, 56], ['system', 56, 250], ['worldclock', R('worldclock'), 56], ['network', R('network'), 330]] },
+    { id: 'synth', name: 'Outrun', desc: 'An endless neon grid', wp: 'gl:synthwave', theme: 'neon',
+      make: () => [['binary', 56, 56], ['nowplaying', 56, 330], ['headline', R('headline'), B(220)]] },
     { id: 'deepwork', name: 'Deep Work', desc: 'Your own wallpaper, a timer and a list', wp: 'none', theme: 'midnight',
       make: () => [['focus', 56, 56], ['todo', 56, 400], ['progress', R('progress'), 56], ['clock', R('clock'), 330]] },
     { id: 'hoard', name: 'Dragon’s Hoard', desc: 'Flip clock, weather and the moon', wp: 'lib:black-dragon', theme: 'dragonfire',
@@ -381,8 +391,24 @@
     for (const v of library) {
       const st = el('div', 'stage lib');
       if (v.poster) st.style.backgroundImage = 'url("' + v.poster + '")';
+      // Hover to preview the wallpaper in motion.
+      const play = () => {
+        let vid = st.querySelector('video');
+        if (!vid) { vid = el('video'); vid.muted = true; vid.loop = true; vid.playsInline = true; vid.preload = 'auto'; vid.src = v.url; st.appendChild(vid); }
+        vid.play().then(() => st.classList.add('playing')).catch(() => {});
+      };
+      const stop = () => { const vid = st.querySelector('video'); if (vid) vid.pause(); st.classList.remove('playing'); };
+      st.addEventListener('mouseenter', play); st.addEventListener('mouseleave', stop);
       cards.push(wpCard('lib:' + v.id, v.name, v.desc, st, { run: () => setWallpaper({ type: 'lib:' + v.id }) }));
     }
+    const shaderCards = window.GlintShaders.LIST.map((s) => {
+      const st = el('div', 'stage lib');
+      const img = window.GlintShaders.thumb(s.id, cfg.theme.accent);
+      if (img) st.style.backgroundImage = 'url("' + img + '")';
+      return wpCard('gl:' + s.id, s.name, s.desc, st, { run: () => setWallpaper({ type: 'gl:' + s.id }) });
+    });
+    $('#shaderwalls').replaceChildren(...shaderCards);
+    const own = [];
     const vs = el('div', 'stage video', wp.videoName ? wp.videoName : 'MP4, MOV or WebM from your Mac');
     if (wp.video) {
       // Show the file's real resolution next to the screen's, so it is clear whether the source is sharp enough.
@@ -397,7 +423,7 @@
       probe.src = wp.video;
     }
     const pick = async () => { const f = await window.glint.invoke('wallpaper:pick'); if (f) setWallpaper({ type: 'video', video: f.url, videoName: f.name }); };
-    cards.push(wpCard('video', 'Your own video', 'Loops silently behind your widgets', vs,
+    own.push(wpCard('video', 'Your own video', 'Loops silently behind your widgets', vs,
       wp.video && wp.type !== 'video' ? { run: () => setWallpaper({ type: 'video' }) } : { label: wp.type === 'video' ? 'Change…' : 'Choose…', run: pick }));
     const ys = el('div', 'stage yt');
     if (wp.youtube) ys.style.backgroundImage = 'url(https://i.ytimg.com/vi/' + wp.youtube + '/hqdefault.jpg)';
@@ -417,8 +443,9 @@
     ygo.addEventListener('click', apply);
     yin.addEventListener('keydown', (e) => { if (e.key === 'Enter') apply(); });
     row.append(yin, ygo); if (!wpLocked('youtube')) yc.appendChild(row);
-    cards.push(yc);
+    own.push(yc);
     $('#wallpapers').replaceChildren(...cards);
+    $('#ownwalls').replaceChildren(...own);
     $('#dim').value = wp.dim; $('#dimLabel').textContent = 'Dim · ' + Math.round(wp.dim * 100) + '%';
     $('#speed').value = wp.speed; $('#speedLabel').textContent = 'Speed · ' + Number(wp.speed).toFixed(1) + '×';
     $('#shuffle').value = String(cfg.prefs.shuffle || 0);

@@ -101,6 +101,7 @@ async function deactivate() {
 function wallpaperAllowed(type) {
   if (isPro() || !type || type === 'none') return true;
   if (type.startsWith('lib:')) return settings.freeWallpapers.includes(type.slice(4));
+  if (type.startsWith('gl:')) return (settings.freeShaders || []).includes(type.slice(3));
   return false; // own video, YouTube and anything else
 }
 function themeAllowed(id) {

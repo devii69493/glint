@@ -13,6 +13,7 @@
   // Geometry from the main process: where the usable desktop (root) and the full screen (wallpaper) sit in this window.
   const place4 = (el, x, y, w, h) => Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
   const wpCanvas = document.getElementById('wp');
+  let wpGl = document.getElementById('wpgl');
   let wpVideo = document.getElementById('wpv');
   const wpDim = document.getElementById('wpdim');
   const wpYt = document.getElementById('wpyt');
@@ -21,7 +22,7 @@
     place4(root, g.rx || 0, g.ry || 0, g.rw || window.innerWidth, g.rh || window.innerHeight);
     const sized = wpRect[2] !== g.ww || wpRect[3] !== g.wh;
     wpRect[0] = g.wx || 0; wpRect[1] = g.wy || 0; wpRect[2] = g.ww || window.innerWidth; wpRect[3] = g.wh || window.innerHeight;
-    for (const el of [wpCanvas, ...document.querySelectorAll('.wpv'), wpDim, document.getElementById('wpclip')]) place4(el, ...wpRect);
+    for (const el of [wpCanvas, wpGl, ...document.querySelectorAll('.wpv'), wpDim, document.getElementById('wpclip')]) place4(el, ...wpRect);
     // YouTube player: sized to cover the screen at 16:9, with extra height so the player's title bar and logo fall off-screen.
     const W = wpRect[2]; const H = wpRect[3]; const PAD = 140;
     const cw = Math.max(W, H * 16 / 9); const ch = cw * 9 / 16;
@@ -78,7 +79,10 @@
     const videoSrc = lib ? lib.url : (wp.type === 'video' ? wp.video : '');
     const isVideo = !!videoSrc;
     const isYt = wp.type === 'youtube' && /^[A-Za-z0-9_-]{11}$/.test(wp.youtube || '');
-    const isCanvas = !isVideo && !isYt && wp.type !== 'none' && WP.LIST.some((x) => x.id === wp.type);
+    const glId = String(wp.type).startsWith('gl:') ? wp.type.slice(3) : '';
+    const isGl = !!glId && window.GlintShaders.LIST.some((x) => x.id === glId);
+    const isCanvas = !isVideo && !isYt && !isGl && wp.type !== 'none' && WP.LIST.some((x) => x.id === wp.type);
+    document.body.classList.toggle('wp-gl', isGl);
     document.body.classList.toggle('wp-yt', isYt);
     const ytSrc = isYt ? 'https://www.youtube-nocookie.com/embed/' + wp.youtube + '?autoplay=1&mute=1&loop=1&playlist=' + wp.youtube +
       '&controls=0&playsinline=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1' : 'about:blank';
@@ -94,6 +98,11 @@
       wpVideo.removeAttribute('src'); wpVideo.load(); wpVideo.classList.remove('ready');
     }
     if (isCanvas) stopWp = WP.start(wpCanvas, wp.type, { width: wpRect[2], height: wpRect[3], accent: cfg.theme.accent, speed: wp.speed });
+    if (isGl && !paused) {
+      // A fresh canvas each time: a WebGL context cannot be reused after it is released.
+      const c = document.createElement('canvas'); c.id = 'wpgl'; wpGl.replaceWith(c); wpGl = c; place4(c, ...wpRect);
+      stopWp = window.GlintShaders.start(c, glId, { width: wpRect[2], height: wpRect[3], accent: cfg.theme.accent, speed: wp.speed });
+    }
   }
 
   // YouTube pauses or shows its play button whenever it thinks nobody is watching; keep telling it to play, muted.

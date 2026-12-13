@@ -99,7 +99,13 @@
   <section id="tab-wallpaper" hidden>
     <h1>Wallpapers</h1>
     <p class="lead">A live wallpaper plays behind your widgets and desktop icons.</p>
+    <h2>Cinematic</h2>
     <div id="wallpapers" class="grid"></div>
+    <h2>Live shaders <span class="tag">NEW</span></h2>
+    <p class="note">Drawn live on your Mac's graphics chip: razor sharp at any resolution, and Silk and Lava Lamp take on your theme's accent colour.</p>
+    <div id="shaderwalls" class="grid"></div>
+    <h2>Your own</h2>
+    <div id="ownwalls" class="grid"></div>
     <div class="wpopts">
       <div class="field"><label id="dimLabel" for="dim">Dim</label><input type="range" id="dim" min="0" max="0.8" step="0.05"></div>
       <div class="field"><label id="speedLabel" for="speed">Speed</label><input type="range" id="speed" min="0.2" max="3" step="0.1"></div>
@@ -201,14 +207,15 @@
             <li>All 28 desktop widgets</li>
             <li>Focus timer, scenes and shortcuts</li>
             <li>6 themes and full colour controls</li>
-            <li>Stone Sentinel live wallpaper</li>
+            <li>Stone Sentinel, plus Silk, Lava Lamp and Aurora shaders</li>
             <li>Custom HTML skins</li>
           </ul>
         </div>
         <div class="procol hl">
           <h3>Pro <span id="proPrice">₹499</span> <small>one-time</small></h3>
           <ul>
-            <li>Every cinematic 4K live wallpaper</li>
+            <li>All 18 cinematic live wallpapers</li>
+            <li>All 8 live shader wallpapers</li>
             <li>Wallpaper shuffle with crossfades</li>
             <li>All new wallpaper packs as they are added</li>
             <li>All 30 themes, including frosted glass</li>
@@ -243,6 +250,7 @@
 <script src="widgets.js"></script>
 <script src="widgets2.js"></script>
 <script src="wallpapers.js"></script>
+<script src="shaders.js"></script>
 <script src="runtime.js"></script>
 <script src="panel.js"></script>
 </body>
