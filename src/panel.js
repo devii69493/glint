@@ -8,6 +8,7 @@
   let cfg = await window.glint.invoke('config:get');
   let skins = await window.glint.invoke('skins:list');
   let editing = await window.glint.invoke('edit:get');
+  const library = await window.glint.invoke('library:list');
   const area = await window.glint.invoke('screen:size');
   const previews = []; // { inner, w }
 
@@ -235,11 +236,17 @@
     const cards = [];
     const none = document.createElement('div'); none.className = 'stage none'; none.textContent = 'Your normal wallpaper';
     cards.push(wpCard('none', 'None', 'Keep the macOS wallpaper', none, { run: () => setWallpaper({ type: 'none' }) }));
+    for (const v of library) {
+      const st = document.createElement('div'); st.className = 'stage lib';
+      if (v.poster) st.style.backgroundImage = 'url("' + v.poster + '")';
+      cards.push(wpCard('lib:' + v.id, v.name, v.desc, st, { run: () => setWallpaper({ type: 'lib:' + v.id }) }));
+    }
+    const simple = [];
     for (const w of WP.LIST) {
       const stage = document.createElement('div'); stage.className = 'stage';
       const cv = document.createElement('canvas'); stage.appendChild(cv);
       if (visible) wpStops.push(WP.start(cv, w.id, { width: 300, height: 150, small: true, accent: cfg.theme.accent, speed: wp.speed }));
-      cards.push(wpCard(w.id, w.name, w.desc, stage, { run: () => setWallpaper({ type: w.id }) }));
+      simple.push(wpCard(w.id, w.name, w.desc, stage, { run: () => setWallpaper({ type: w.id }) }));
     }
     const vs = document.createElement('div'); vs.className = 'stage video';
     vs.textContent = wp.videoName ? wp.videoName : 'MP4, MOV or WebM from your Mac';
@@ -282,6 +289,7 @@
     row.append(yin, ygo); yc.appendChild(row);
     cards.push(yc);
     $('#wallpapers').replaceChildren(...cards);
+    $('#wallpapersSimple').replaceChildren(...simple);
     $('#dim').value = wp.dim; $('#dimLabel').textContent = 'Dim · ' + Math.round(wp.dim * 100) + '%';
     $('#speed').value = wp.speed; $('#speedLabel').textContent = 'Speed · ' + Number(wp.speed).toFixed(1) + '×';
   }

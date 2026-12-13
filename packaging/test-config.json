@@ -9,7 +9,7 @@
   },
   "launchAtLogin": false,
   "wallpaper": {
-    "type": "peaks",
+    "type": "lib:black-dragon",
     "youtube": "",
     "video": "",
     "videoName": "",

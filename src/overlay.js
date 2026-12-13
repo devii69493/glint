@@ -33,6 +33,7 @@
 
   let cfg = await window.glint.invoke('config:get');
   let skins = await window.glint.invoke('skins:list');
+  const library = await window.glint.invoke('library:list');
   const nodes = new Map(); // id -> { el, inner, key }
   let selected = null;
 
@@ -48,7 +49,9 @@
     if (key === wpKey) return;
     wpKey = key;
     if (stopWp) { stopWp(); stopWp = null; }
-    const isVideo = wp.type === 'video' && wp.video;
+    const lib = String(wp.type).startsWith('lib:') ? library.find((x) => 'lib:' + x.id === wp.type) : null;
+    const videoSrc = lib ? lib.url : (wp.type === 'video' ? wp.video : '');
+    const isVideo = !!videoSrc;
     const isYt = wp.type === 'youtube' && /^[A-Za-z0-9_-]{11}$/.test(wp.youtube || '');
     const isCanvas = !isVideo && !isYt && wp.type !== 'none' && WP.LIST.some((x) => x.id === wp.type);
     document.body.classList.toggle('wp-yt', isYt);
@@ -57,7 +60,7 @@
     if (wpYt.dataset.src !== ytSrc) { wpYt.dataset.src = ytSrc; wpYt.src = ytSrc; }
     document.body.classList.toggle('wp-video', !!isVideo);
     document.body.classList.toggle('wp-canvas', !!isCanvas);
-    if (isVideo) { if (wpVideo.src !== wp.video) { wpVideo.classList.remove('ready'); wpVideo.src = wp.video; } wpVideo.playbackRate = Math.min(2, Math.max(0.25, wp.speed || 1)); wpVideo.play().catch(() => {}); }
+    if (isVideo) { if (wpVideo.src !== videoSrc) { wpVideo.classList.remove('ready'); wpVideo.src = videoSrc; } wpVideo.playbackRate = Math.min(2, Math.max(0.25, wp.speed || 1)); wpVideo.play().catch(() => {}); }
     else { wpVideo.removeAttribute('src'); wpVideo.load(); }
     if (isCanvas) stopWp = WP.start(wpCanvas, wp.type, { width: wpRect[2], height: wpRect[3], accent: cfg.theme.accent, speed: wp.speed });
   }

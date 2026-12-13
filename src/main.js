@@ -115,6 +115,20 @@ function listSkins() {
   return out;
 }
 
+// Built-in cinematic video wallpapers shipped with the app (assets/wallpapers/library.json).
+function listLibrary() {
+  const dir = path.join(__dirname, '..', 'assets', 'wallpapers');
+  try {
+    return JSON.parse(fs.readFileSync(path.join(dir, 'library.json'), 'utf8'))
+      .filter((x) => x && /^[a-z0-9-]{1,40}$/.test(x.id) && fs.existsSync(path.join(dir, String(x.file))))
+      .map((x) => ({
+        id: x.id, name: String(x.name || x.id), desc: String(x.desc || ''),
+        url: pathToFileURL(path.join(dir, String(x.file))).href,
+        poster: x.poster ? pathToFileURL(path.join(dir, String(x.poster))).href : ''
+      }));
+  } catch (e) { return []; }
+}
+
 /* ---------------- system stats ---------------- */
 
 const stats = {
@@ -424,7 +438,7 @@ function sanitizeConfig(c) {
   }
   const wp = c.wallpaper && typeof c.wallpaper === 'object' ? c.wallpaper : {};
   c.wallpaper = {
-    type: typeof wp.type === 'string' ? wp.type.slice(0, 24) : 'none',
+    type: typeof wp.type === 'string' ? wp.type.slice(0, 48) : 'none',
     video: typeof wp.video === 'string' && wp.video.startsWith('file://') ? wp.video.slice(0, 2000) : '',
     videoName: typeof wp.videoName === 'string' ? wp.videoName.slice(0, 200) : '',
     dim: Math.min(0.8, Math.max(0, Number(wp.dim) || 0)),
@@ -460,6 +474,7 @@ function registerIpc() {
     return Object.assign({}, d.workArea, { fullWidth: d.bounds.width, fullHeight: d.bounds.height, scale: d.scaleFactor });
   });
   ipcMain.handle('panel:open', () => createPanel());
+  ipcMain.handle('library:list', () => listLibrary());
   ipcMain.handle('wallpaper:pick', async () => {
     const r = await dialog.showOpenDialog(panel, {
       title: 'Choose a video wallpaper', properties: ['openFile'],
@@ -499,7 +514,7 @@ async function runTestInner() {
     }
   }
   // wallpaper on (locked mode), then arrange mode with a simulated drag to show the guides
-  cfg.wallpaper = { type: 'aurora', video: '', videoName: '', dim: 0.15, speed: 1 };
+  cfg.wallpaper = { type: 'lib:black-dragon', video: '', videoName: '', youtube: '', dim: 0, speed: 1 };
   createOverlay(); broadcast('config', cfg);
   await new Promise((r) => setTimeout(r, 2500));
   fs.writeFileSync(path.join(out, 'overlay-wallpaper.png'), (await overlay.webContents.capturePage()).toPNG());
