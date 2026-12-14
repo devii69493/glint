@@ -1,7 +1,7 @@
 {
   "mode": "test",
   "productName": "Glint Pro",
-  "price": "₹499",
+  "price": "$5.99",
   "checkoutUrl": "https://test.checkout.dodopayments.com/buy/pdt_0Nu0a16YtGVP83DWM0VYv?quantity=1",
   "freeWallpapers": [
     "stone-sentinel"
