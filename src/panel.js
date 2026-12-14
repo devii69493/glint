@@ -523,14 +523,18 @@
   /* ---------- pro ---------- */
   function renderPro() {
     $('#upgrade').hidden = lic.pro; $('#proBadge').hidden = !lic.pro;
-    $('#upgrade').textContent = 'Upgrade · ' + lic.price;
+    $('#upgrade').textContent = lic.comingSoon ? 'Pro · Coming soon' : 'Upgrade · ' + lic.price;
     $('#proPrice').textContent = lic.price;
     $('#buyBtn').textContent = 'Buy Glint Pro · ' + lic.price;
     $('#proBuy').hidden = lic.pro; $('#proOwned').hidden = !lic.pro;
     $('#proTitle').textContent = lic.pro ? 'You have Glint Pro' : 'Unlock everything in Glint';
-    $('#testNote').hidden = !lic.testMode;
+    $('#testNote').hidden = !lic.testMode || !!lic.comingSoon;
     $('#buyBtn').disabled = !lic.canBuy;
-    if (!lic.canBuy) $('#buyNote').textContent = 'The store link is not set up yet. If you already have a licence key, paste it below.';
+    if (lic.comingSoon) {
+      $('#buyBtn').textContent = 'Glint Pro · Coming soon';
+      $('#buyNote').textContent = 'Glint Pro launches soon for ' + lic.price + ', one-time. Everything in the free plan is yours to keep. Already have a licence key? Paste it below.';
+      if (!lic.pro) { $('#proTitle').textContent = 'Glint Pro is coming soon'; $('#proLead').textContent = 'One payment, yours to keep. No subscription.'; }
+    } else if (!lic.canBuy) $('#buyNote').textContent = 'The store link is not set up yet. If you already have a licence key, paste it below.';
     if (lic.pro) {
       const when = lic.activatedAt ? new Date(lic.activatedAt).toLocaleDateString() : '';
       $('#ownedInfo').textContent = 'Key ' + lic.key + (lic.device ? ' · activated on ' + lic.device : '') + (when ? ' · ' + when : '');

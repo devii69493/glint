@@ -35,7 +35,7 @@ function publicState() {
   return {
     pro: isPro(), status: state.status, key: masked, device: state.device,
     activatedAt: state.activatedAt, lastValidated: state.lastValidated,
-    price: settings.price, product: settings.productName, canBuy: /^https:\/\//.test(settings.checkoutUrl || ''),
+    price: settings.price, product: settings.productName, canBuy: /^https:\/\//.test(settings.checkoutUrl || ''), comingSoon: !!settings.comingSoon,
     testMode: settings.mode !== 'live' && !process.env.GLINT_LICENSE_API
   };
 }

@@ -508,7 +508,7 @@ function buildTray() {
     { type: 'separator' },
     { label: 'Settings…', click: () => openTab('settings') },
     { label: 'Open Skins Folder', click: () => shell.openPath(skinsDir()) },
-    ...(license.isPro() ? [] : [{ label: 'Upgrade to Glint Pro…', click: () => openTab('pro') }]),
+    ...(license.isPro() ? [] : [{ label: license.settings.comingSoon ? 'Glint Pro (coming soon)…' : 'Upgrade to Glint Pro…', click: () => openTab('pro') }]),
     { type: 'separator' },
     { label: 'Quit Glint', accelerator: 'Command+Q', click: () => { quitting = true; app.quit(); } }
   ]));
