@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "theme": {
+    "id": "mint",
+    "accent": "#5ee6c8",
+    "text": "light",
+    "style": "card",
+    "font": "system"
+  },
+  "launchAtLogin": false,
+  "wallpaper": {
+    "type": "lib:stone-sentinel",
+    "youtube": "",
+    "video": "",
+    "videoName": "",
+    "dim": 0,
+    "speed": 1
+  },
+  "widgets": [
+    {
+      "id": "t1",
+      "type": "clock",
+      "x": 48,
+      "y": 48,
+      "scale": 1,
+      "opacity": 1,
+      "opts": {
+        "h24": false,
+        "seconds": false
+      }
+    },
+    {
+      "id": "t2",
+      "type": "weather",
+      "x": 48,
+      "y": 220,
+      "scale": 1,
+      "opacity": 1,
+      "opts": {
+        "city": "New Delhi",
+        "unit": "C"
+      }
+    },
+    {
+      "id": "t3",
+      "type": "system",
+      "x": 1540,
+      "y": 48,
+      "scale": 1,
+      "opacity": 1,
+      "opts": {}
+    },
+    {
+      "id": "t4",
+      "type": "skin:terminal",
+      "x": 1540,
+      "y": 260,
+      "scale": 1,
+      "opacity": 1,
+      "opts": {}
+    }
+  ]
+}

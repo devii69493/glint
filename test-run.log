@@ -1,0 +1,14 @@
+[1902:1215/144134.468957:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[1902:1215/144134.469472:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[1902:1215/144134.469497:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[1902:1215/144134.469512:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[1902:1215/144134.510520:ERROR:components/viz/service/main/viz_main_impl.cc:192] Exiting GPU process due to errors during initialization
+(electron) 'console-message' arguments are deprecated and will be removed. Please use Event<WebContentsConsoleMessageEventParams> object instead.
+2026-12-15 14:41:35.073 Glint Helper[1903:8948] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2026-12-15 14:41:35.073 Glint Helper[1903:8942] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2026-12-15 14:41:35.077 Glint Helper[1903:8948] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+[1973:1215/144135.159786:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[1973:1215/144135.160456:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[1973:1215/144135.160478:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[1973:1215/144135.160492:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[1973:1215/144135.250994:ERROR:components/viz/service/main/viz_main_impl.cc:192] Exiting GPU process due to errors during initialization

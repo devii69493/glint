@@ -1,0 +1,3 @@
+total 1078320
+-rw-r--r--@ 1 runner  staff   260M Dec 15 14:41 Glint-AppleSilicon.dmg
+-rw-r--r--@ 1 runner  staff   266M Dec 15 14:41 Glint-Intel.dmg
