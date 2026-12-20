@@ -92,12 +92,20 @@ jobs:
           cat "$HOME/Library/Application Support/Glint/config.json" > shots/config.json || true
           pkill -f "Glint.app/Contents/MacOS/Glint" || true
 
-      - name: Upload disk images
+      - name: Upload Apple Silicon disk image
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: glint-dmg
-          path: dist/*.dmg
+          name: Glint-AppleSilicon.dmg
+          path: dist/Glint-AppleSilicon.dmg
+          archive: false
+      - name: Upload Intel disk image
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Glint-Intel.dmg
+          path: dist/Glint-Intel.dmg
+          archive: false
 
       - name: Upload test output
         if: always()
