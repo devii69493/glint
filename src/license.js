@@ -5,14 +5,17 @@ const os = require('os');
 const path = require('path');
 
 const settings = JSON.parse(fs.readFileSync(path.join(__dirname, 'license-config.json'), 'utf8'));
-const API = process.env.GLINT_LICENSE_API ||
-  (settings.mode === 'live' ? 'https://live.dodopayments.com' : 'https://test.dodopayments.com');
+const LIVE_API = 'https://live.dodopayments.com', TEST_API = 'https://test.dodopayments.com';
+const API = process.env.GLINT_LICENSE_API || (settings.mode === 'live' ? LIVE_API : TEST_API);
+// A key is always checked against the server it was activated on. Keys activated before
+// the switch to live payments (no "api" saved) were test-mode keys, so they keep working.
+const keyApi = () => process.env.GLINT_LICENSE_API || state.api || TEST_API;
 
 const VALIDATE_EVERY_MS = 24 * 60 * 60 * 1000;      // re-check once a day when online
 const OFFLINE_GRACE_MS = 30 * 24 * 60 * 60 * 1000;  // keep Pro for 30 days without a successful check
 
 let file = null;
-let state = { key: '', instanceId: '', device: '', activatedAt: 0, lastValidated: 0, status: 'free' };
+let state = { key: '', instanceId: '', device: '', activatedAt: 0, lastValidated: 0, status: 'free', api: '' };
 let onChange = () => {};
 
 function load(userData, changed) {
@@ -40,11 +43,11 @@ function publicState() {
   };
 }
 
-async function post(route, body) {
+async function post(route, body, base = API) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 12000);
   try {
-    const res = await fetch(API + route, {
+    const res = await fetch(base + route, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal
     });
     let data = null;
@@ -61,7 +64,7 @@ async function activate(rawKey) {
   const device = (os.hostname() || 'Mac').replace(/\.local$/, '').slice(0, 60);
   const r = await post('/licenses/activate', { license_key: key, name: device });
   if (r.ok && r.data && r.data.id) {
-    state = { key, instanceId: String(r.data.id), device, activatedAt: Date.now(), lastValidated: Date.now(), status: 'active' };
+    state = { key, instanceId: String(r.data.id), device, activatedAt: Date.now(), lastValidated: Date.now(), status: 'active', api: API };
     save(); onChange();
     return { ok: true };
   }
@@ -76,7 +79,7 @@ async function activate(rawKey) {
 async function validate(force) {
   if (!state.key || !state.instanceId) return publicState();
   if (!force && Date.now() - state.lastValidated < VALIDATE_EVERY_MS) return publicState();
-  const r = await post('/licenses/validate', { license_key: state.key, license_key_instance_id: state.instanceId });
+  const r = await post('/licenses/validate', { license_key: state.key, license_key_instance_id: state.instanceId }, keyApi());
   if (r.ok && r.data && typeof r.data.valid === 'boolean') {
     state.status = r.data.valid ? 'active' : 'revoked';
     state.lastValidated = Date.now();
@@ -90,9 +93,9 @@ async function validate(force) {
 
 async function deactivate() {
   if (state.key && state.instanceId) {
-    await post('/licenses/deactivate', { license_key: state.key, license_key_instance_id: state.instanceId });
+    await post('/licenses/deactivate', { license_key: state.key, license_key_instance_id: state.instanceId }, keyApi());
   }
-  state = { key: '', instanceId: '', device: '', activatedAt: 0, lastValidated: 0, status: 'free' };
+  state = { key: '', instanceId: '', device: '', activatedAt: 0, lastValidated: 0, status: 'free', api: '' };
   save(); onChange();
   return publicState();
 }

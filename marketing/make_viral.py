@@ -35,7 +35,7 @@ def caption(lines, path, y=0.15, size=92):
     im.save(path)
 
 
-def tag(text, path, y=0.86):
+def tag(text, path, y=0.64):
     im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     f = font('Bold', 44); tw = d.textlength(text, font=f)
     x0 = (W - tw) / 2 - 30; y0 = y * H
@@ -135,39 +135,39 @@ if __name__ == '__main__':
 
     # 1) hook on a dull desktop (0 - 1.5s)
     before_frame(f'{T}/before.png')
-    caption([('POV: your Mac', (255, 255, 255, 255)), ('desktop is boring', (255, 255, 255, 255))], f'{T}/c_hook.png', y=0.2, size=104)
+    caption([('POV: your Mac', (255, 255, 255, 255)), ('desktop is boring', (255, 255, 255, 255))], f'{T}/c_hook.png', y=0.36, size=104)
     seg(P('hook'), f'{T}/before.png', 1.5, [(f'{T}/c_hook.png', 0.0)], still=True, punch=1.0)
 
     # 2) the drop: Neon Rain + widgets (1.5 - 3.5s)
     wl = Image.open('/tmp/ads/widgets-v.png').convert('RGBA').resize((W, H)); wl.save(f'{T}/widgets.png')
-    caption([('until you install', (255, 255, 255, 255)), ('Glint', ACCENT + (255,))], f'{T}/c_drop.png', y=0.13, size=104)
+    caption([('until you install', (255, 255, 255, 255)), ('Glint', ACCENT + (255,))], f'{T}/c_drop.png', y=0.26, size=104)
     seg(P('drop'), f'{WP}/neon-rain.mp4', 2.0, [(f'{T}/widgets.png', 0.5), (f'{T}/c_drop.png', 0.0)], ss=0.5, flash=True, punch=1.22)
 
     # 3) cinematic montage, one wallpaper per beat (3.5 - 9.5s)
     reel = ['diya-stepwell', 'aurora-cabin', 'rainy-study', 'black-dragon', 'sakura-shrine', 'ringworld',
             'kelp-cathedral', 'frost-throne', 'sky-islands', 'forge-of-ash', 'starlit-oasis', 'cloud-monastery']
-    caption([('18 LIVE wallpapers', (255, 255, 255, 255))], f'{T}/c_live.png', y=0.12, size=96)
+    caption([('18 LIVE wallpapers', (255, 255, 255, 255))], f'{T}/c_live.png', y=0.24, size=96)
     names = {x: x.replace('-', ' ').title() for x in reel}
     for i, n in enumerate(reel):
         tag(names[n], f'{T}/t_{n}.png')
         seg(P(f'r{i}'), f'{WP}/{n}.mp4', BEAT, [(f'{T}/c_live.png', 0.0), (f'{T}/t_{n}.png', 0.0)], ss=1.0, flash=(i == 0))
 
     # 4) shaders, two per beat (9.5 - 11.5s)
-    caption([('+ 8 drawn live by code', (255, 255, 255, 255))], f'{T}/c_code.png', y=0.12, size=90)
+    caption([('+ 8 drawn live by code', (255, 255, 255, 255))], f'{T}/c_code.png', y=0.3, size=90)
     for i, n in enumerate(['synthwave', 'horizon', 'aurora', 'matrix', 'nebula', 'sea', 'silk', 'lava']):
         seg(P(f's{i}'), f'{SH}/{n}.jpg', BEAT / 2, [(f'{T}/c_code.png', 0.0)], still=True, punch=1.12)
 
     # 5) widgets (11.5 - 14s)
-    caption([('+ 28 widgets', (255, 255, 255, 255)), ('that actually look good', ACCENT + (255,))], f'{T}/c_wid.png', y=0.74, size=92)
+    caption([('+ 28 widgets', (255, 255, 255, 255)), ('that actually look good', ACCENT + (255,))], f'{T}/c_wid.png', y=0.6, size=92)
     seg(P('wid'), f'{WP}/aurora-cabin.mp4', 2.5, [(f'{T}/widgets.png', 0.0), (f'{T}/c_wid.png', 0.0)], ss=2.0, flash=True, punch=1.1)
 
     # 6) end card (14 - 17s)
     end = Image.new('RGBA', (W, H), (0, 0, 0, 120)); d = ImageDraw.Draw(end)
-    cx, cy = W / 2, H * 0.36
+    cx, cy = W / 2, H * 0.31
     d.arc([cx - 90, cy - 90, cx + 90, cy + 90], 135, 405, fill=ACCENT + (255,), width=26)
     d.ellipse([cx - 18, cy - 18, cx + 18, cy + 18], fill=(255, 255, 255, 255))
-    for text, w_, s, col, y in [('Glint', 'Bold', 170, (255, 255, 255, 255), 0.44), ('Live wallpapers for Mac', 'SemiBold', 58, (255, 255, 255, 220), 0.55),
-                                ('Free download', 'ExtraBold', 70, ACCENT + (255,), 0.635), ('glint-mac.netlify.app', 'Medium', 50, (255, 255, 255, 230), 0.71)]:
+    for text, w_, s, col, y in [('Glint', 'Bold', 170, (255, 255, 255, 255), 0.39), ('Live wallpapers for Mac', 'SemiBold', 58, (255, 255, 255, 220), 0.5),
+                                ('Free download', 'ExtraBold', 70, ACCENT + (255,), 0.575), ('glint-mac.netlify.app', 'Medium', 50, (255, 255, 255, 230), 0.64)]:
         f = font(w_, s); tw = d.textlength(text, font=f); d.text(((W - tw) / 2, y * H), text, font=f, fill=col)
     end.save(f'{T}/end.png')
     seg(P('end'), f'{WP}/starlit-oasis.mp4', 3.0, [(f'{T}/end.png', 0.0)], ss=1.0, blur=14, flash=True, punch=1.06)
@@ -177,6 +177,6 @@ if __name__ == '__main__':
     open(lst, 'w').write(''.join(f"file '{p}'\n" for p in parts))
     run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', lst, '-c', 'copy', f'{T}/video.mp4'])
     music(f'{T}/beat.wav', total)
-    run(['ffmpeg', '-v', 'error', '-y', '-i', f'{T}/video.mp4', '-i', f'{T}/beat.wav', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k',
+    run(['ffmpeg', '-v', 'error', '-y', '-i', f'{T}/video.mp4', '-i', f'{T}/beat.wav', '-c:v', 'copy', '-c:a', 'aac', '-ac', '2', '-ar', '48000', '-b:a', '192k',
          '-shortest', '-movflags', '+faststart', f'{OUT}/Glint-ad-viral-vertical.mp4'])
     print('built', total)
