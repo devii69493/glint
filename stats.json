@@ -1,0 +1,52 @@
+{
+  "platform": "darwin",
+  "arch": "x64",
+  "electron": "45.7.0",
+  "packaged": true,
+  "overlayVisible": true,
+  "overlayBounds": {
+    "x": 0,
+    "y": 25,
+    "width": 1920,
+    "height": 970
+  },
+  "skins": [
+    "terminal"
+  ],
+  "stats": {
+    "cpu": 5,
+    "cores": [
+      7,
+      7,
+      3,
+      4
+    ],
+    "memUsed": 5367029760,
+    "memTotal": 15032385536,
+    "diskUsed": 238154587646,
+    "diskTotal": 348622118912,
+    "diskSource": "macos",
+    "battery": null,
+    "netDown": 33.79416282642089,
+    "netUp": 27.649769585253456,
+    "uptime": 797,
+    "host": "iad01-dz251-30024826-e59f-4ea8-937f-cbc48f9d48af-4E7F69437412",
+    "nowPlaying": null,
+    "procs": null,
+    "info": {
+      "chip": "Intel Core i7-8700B",
+      "os": "macOS 15.8.3"
+    },
+    "userName": "runner",
+    "focus": {
+      "state": "idle",
+      "mode": "focus",
+      "endAt": 0,
+      "left": 0,
+      "done": 0,
+      "work": 25,
+      "brk": 5
+    },
+    "paused": false
+  }
+}
