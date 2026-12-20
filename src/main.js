@@ -485,6 +485,7 @@ function buildTray() {
        { label: f.state === 'break' ? 'Skip Break' : 'Finish Early', click: () => focusSkip() },
        { label: 'Stop Timer', click: () => focusStop() }];
   tray.setContextMenu(Menu.buildFromTemplate([
+    ...(update ? [{ label: 'Update available: Glint ' + update.version + '…', click: openDownloadPage }, { type: 'separator' }] : []),
     { label: 'Open Glint', accelerator: 'Control+Alt+G', click: createPanel },
     { label: editing ? 'Finish Arranging' : 'Arrange Widgets', accelerator: 'Control+Alt+A', click: () => setEditing(!editing) },
     { label: cfg.hidden ? 'Show Widgets' : 'Hide Widgets', accelerator: 'Control+Alt+H', click: toggleHidden },
@@ -513,6 +514,41 @@ function buildTray() {
     { label: 'Quit Glint', accelerator: 'Command+Q', click: () => { quitting = true; app.quit(); } }
   ]));
 }
+
+/* ---------------- update check ---------------- */
+// Once a day Glint asks GitHub for the newest public release. If it is newer than this copy,
+// the panel shows a banner, the menu bar gets an "Update available" item, and a notification
+// appears once per new version. Only the release's version number is read; nothing is sent.
+const UPDATE_URL = process.env.GLINT_UPDATE_URL || 'https://api.github.com/repos/devii69493/Glint-Releases/releases/latest';
+const DOWNLOAD_PAGE = 'https://glint-mac.netlify.app/#download';
+let update = null;
+function isNewer(a, b) {
+  const pa = a.split('.').map((n) => parseInt(n, 10) || 0), pb = b.split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0); }
+  return false;
+}
+function updateStatePath() { return path.join(app.getPath('userData'), 'update.json'); }
+async function checkForUpdate() {
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 15000);
+  try {
+    const res = await fetch(UPDATE_URL, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Glint/' + app.getVersion() }, signal: ctrl.signal });
+    if (!res.ok) return;
+    const r = await res.json();
+    if (!r || r.draft || r.prerelease) return;
+    const v = String(r.tag_name || '').replace(/^v/i, '').trim();
+    if (!/^\d+\.\d+(\.\d+)?$/.test(v)) return;
+    if (!isNewer(v, app.getVersion())) { if (update) { update = null; buildTray(); broadcast('update', null); } return; }
+    if (update && update.version === v) return;
+    update = { version: v, name: String(r.name || ('Glint ' + v)).slice(0, 80) };
+    buildTray(); broadcast('update', update);
+    let seen = ''; try { seen = JSON.parse(fs.readFileSync(updateStatePath(), 'utf8')).notified || ''; } catch (e) { /* first time */ }
+    if (seen !== v) {
+      notify('Glint ' + v + ' is available', 'Open Glint from the menu bar to download the new version.');
+      try { fs.writeFileSync(updateStatePath(), JSON.stringify({ notified: v })); } catch (e) { /* ignore */ }
+    }
+  } catch (e) { /* offline: try again later */ } finally { clearTimeout(t); }
+}
+function openDownloadPage() { shell.openExternal(DOWNLOAD_PAGE); }
 
 /* ---------------- focus timer ---------------- */
 
@@ -750,6 +786,8 @@ function registerIpc() {
   });
   ipcMain.handle('wallpaper:next', () => { nextWallpaper(); return cfg.wallpaper.type; });
   ipcMain.handle('app:info', () => ({ version: app.getVersion(), platform: process.platform }));
+  ipcMain.handle('update:get', () => update);
+  ipcMain.handle('update:open', () => { openDownloadPage(); return true; });
   ipcMain.handle('image:pick', async () => {
     const r = await dialog.showOpenDialog(panel, {
       title: 'Choose a picture', properties: ['openFile'],
@@ -905,6 +943,8 @@ if (!app.requestSingleInstanceLock()) {
     enforceTier(cfg, null);
     license.validate(false).catch(() => {});
     setInterval(() => license.validate(false).catch(() => {}), 6 * 60 * 60 * 1000);
+    setTimeout(checkForUpdate, 20000);
+    setInterval(checkForUpdate, 24 * 60 * 60 * 1000);
     // YouTube's embedded player refuses requests with no Referer (a file:// page sends none), so identify the app.
     session.defaultSession.webRequest.onBeforeSendHeaders(
       { urls: ['https://www.youtube-nocookie.com/*', 'https://www.youtube.com/*'] },

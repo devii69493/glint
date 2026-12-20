@@ -11,6 +11,14 @@
   const library = await window.glint.invoke('library:list');
   let lic = await window.glint.invoke('license:get');
   const info = await window.glint.invoke('app:info');
+  let update = await window.glint.invoke('update:get');
+  let updateDismissed = '';
+  function renderUpdate() {
+    const show = !!update && update.version !== updateDismissed;
+    $('#updateBar').hidden = !show;
+    if (show) { $('#updateTitle').textContent = 'Glint ' + update.version + ' is available'; $('#updateHave').textContent = info.version; }
+  }
+  window.glint.on('update', (u) => { update = u; renderUpdate(); });
   const FREE_WP = ['none', 'lib:stone-sentinel', 'gl:silk', 'gl:lava', 'gl:aurora'];
   const FREE_THEMES = ['mint', 'midnight', 'sunset', 'ocean', 'mono', 'paper'];
   const NEW_TYPES = ['flipclock', 'wordclock', 'binary', 'worldclock', 'countdown', 'progress', 'focus', 'todo', 'greeting', 'quote', 'headline', 'photo', 'moon', 'sun', 'processes', 'sysinfo', 'memgraph'];
@@ -88,6 +96,9 @@
   $('#search').addEventListener('input', renderGallery);
 
   function renderWelcome() { $('#welcome').hidden = !!cfg.prefs.welcomed; }
+  $('#updateGet').addEventListener('click', () => window.glint.invoke('update:open'));
+  $('#updateClose').addEventListener('click', () => { updateDismissed = update ? update.version : ''; renderUpdate(); });
+  renderUpdate();
   $('#welcomeClose').addEventListener('click', () => { cfg.prefs.welcomed = true; commit(); renderWelcome(); });
   $('#welcomeScenes').addEventListener('click', () => { cfg.prefs.welcomed = true; commit(); renderWelcome(); goTab('scenes'); });
 

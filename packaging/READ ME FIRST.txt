@@ -1,4 +1,4 @@
-GLINT 1.0 - live wallpapers and desktop widgets for macOS
+GLINT 1.0.1 - live wallpapers and desktop widgets for macOS
 
 INSTALL
 1. Drag Glint into the Applications folder.
